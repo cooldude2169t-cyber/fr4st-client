@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline zombie-only policy evolution. No Minecraft client or player opponents are used."""
+"""Offline policy evolution against synthetic HT1-style sparring profiles. No game client, network, or real players."""
 import argparse
 import json
 import math
@@ -71,7 +71,7 @@ def mutate(policy, rng, scale):
     return child
 
 
-def episode(policy, seed):
+def episode(policy, seed, opponent_style=None):
     rng = random.Random(seed)
     distance = rng.uniform(3.0, 7.0)
     alignment = rng.uniform(0.55, 0.95)
@@ -79,6 +79,8 @@ def episode(policy, seed):
     player_hp, zombie_hp = 20.0, 20.0
     zombie_closing = rng.uniform(-0.06, 0.06)
     swing_in = rng.randint(5, 14)
+    styles = ("pressure", "orbit", "counter", "adaptive", "mixed")
+    opponent_style = opponent_style or rng.choice(styles)
     strafe = 0
     reward_total = 0.0
 
@@ -119,7 +121,18 @@ def episode(policy, seed):
 
         cooldown = min(1.0, cooldown + 0.14)
         distance = max(1.0, min(8.0, distance - zombie_closing))
-        zombie_closing = max(-0.12, min(0.12, zombie_closing + rng.uniform(-0.0125, 0.0125)))
+        # Synthetic sparring archetypes vary approach, orbiting, and counter timing.
+        if opponent_style == "pressure":
+            drift = 0.025 + rng.uniform(-0.01, 0.01)
+        elif opponent_style == "orbit":
+            drift = rng.choice((-0.045, 0.045))
+        elif opponent_style == "counter":
+            drift = -0.018 if swing_in > 3 else 0.035
+        elif opponent_style == "adaptive":
+            drift = 0.03 if distance > 3.2 else -0.025
+        else:
+            drift = rng.uniform(-0.04, 0.04)
+        zombie_closing = max(-0.12, min(0.12, zombie_closing * 0.65 + drift * 0.35 + rng.uniform(-0.008, 0.008)))
         alignment = max(0.0, min(1.0, alignment - 0.002))
         swing_in -= 1
         if swing_in <= 0:
