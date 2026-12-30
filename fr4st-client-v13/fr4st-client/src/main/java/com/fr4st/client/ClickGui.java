@@ -69,6 +69,13 @@ public final class ClickGui extends Screen {
                     () -> s.reactionScale = s.reactionScale >= 2.0 ? 0.5 : s.reactionScale + 0.25);
             item(items, () -> "Aim lead: " + s.aimLeadTicks, () -> false,
                     () -> s.aimLeadTicks = s.aimLeadTicks >= 5 ? 0 : Math.min(5, s.aimLeadTicks + 1));
+            item(items, () -> "Learning rate: " + String.format(java.util.Locale.ROOT, "%.2f", s.learningRate),
+                    () -> false, () -> s.learningRate = s.learningRate >= 0.5 ? 0.05
+                            : Math.round((s.learningRate + 0.05) * 100.0) / 100.0);
+            item(items, () -> "Compact HUD", () -> s.compactHud, () -> s.compactHud = !s.compactHud);
+            item(items, () -> "Bot status HUD", () -> s.showBotStatus, () -> s.showBotStatus = !s.showBotStatus);
+            item(items, () -> "Training stats", () -> s.showTrainingStats, () -> s.showTrainingStats = !s.showTrainingStats);
+            item(items, () -> "Varied practice", () -> s.variedPractice, () -> s.variedPractice = !s.variedPractice);
             item(items, () -> "Sword training", auto::isContinuousTraining, auto::toggleContinuousTraining);
         }
         int columns = w() >= 420 ? 3 : 2;
@@ -115,7 +122,10 @@ public final class ClickGui extends Screen {
         g.fill(x, y, x + w(), y + 2, ACCENT);
         g.drawString(font, "FR4ST", x + 10, y + 11, ACCENT, false);
         g.drawString(font, "CLIENT", x + 44, y + 11, TEXT, false);
-        g.drawString(font, "v0.2.6", x + w() - 40, y + 11, DIM, false);
+        g.drawString(font, "v0.2.7", x + w() - 40, y + 11, DIM, false);
+        g.fill(x + 108, y + 29, x + w() - 8, y + 31, 0xFF293241);
+        g.drawString(font, tab.toUpperCase(java.util.Locale.ROOT) + " / PRACTICE CONTROL",
+                x + 110, y + 39, DIM, false);
         for (Card card : cards) {
             Button b = card.button();
             int bx = b.getX(), by = b.getY(), bw = b.getWidth(), bh = b.getHeight();
@@ -127,7 +137,11 @@ public final class ClickGui extends Screen {
                     bx + 8, by + (bh - 8) / 2, on ? ACCENT : TEXT, false);
         }
         SwordAutopilot auto = autopilot();
-        if (tab.equals("Stats") && auto != null) {
+        if (auto != null && tab.equals("Bots")) {
+            g.drawString(font, "ACTIVE PROFILE", x + 110, y + h() - 27, DIM, false);
+            g.drawString(font, auto.aiSettings.profile.label, x + 190, y + h() - 27, ACCENT, false);
+        }
+        if (tab.equals("Stats") && auto != null && auto.aiSettings.showTrainingStats) {
             PerformanceTracker.Record r = auto.performance.get(auto.aiSettings.profile);
             String[] lines = {
                     auto.aiSettings.profile.label,
@@ -140,7 +154,10 @@ public final class ClickGui extends Screen {
             };
             for (int i = 0; i < lines.length; i++)
                 g.drawString(font, font.plainSubstrByWidth(lines[i], w() - 120),
-                        x + 112, y + 40 + i * 16, i == 0 ? ACCENT : TEXT, false);
+                        x + 112, y + 54 + i * 17, i == 0 ? ACCENT : TEXT, false);
+        }
+        if (tab.equals("Settings") && auto != null) {
+            g.drawString(font, "CONFIG VALUES SAVE AUTOMATICALLY", x + 110, y + h() - 18, DIM, false);
         }
         if (maxScroll > 0) g.drawString(font, "scroll", x + w() - 38, y + h() - 10, DIM, false);
     }
