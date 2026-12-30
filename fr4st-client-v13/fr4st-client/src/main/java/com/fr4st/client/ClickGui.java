@@ -185,14 +185,14 @@ public final class ClickGui extends Screen {
         int slide = Math.round((1 - t) * (1 - t) * 24);
         int x = left(), y = top() + slide, w = panelWidth(), h = panelHeight();
         g.fill(x - 5, y - 5, x + w + 5, y + h + 5, 0x70000000);
-        g.fill(x, y, x + w, y + h, 0xF0121418);
+        g.fill(x, y, x + w, y + h, 0xFF111111);
         g.fill(x, y, x + w, y + 2, 0xFFFFFFFF);
-        g.fill(x, y + 26, x + w, y + 27, 0xFF282D35);
-        g.fill(x + 1, y + 27, x + 99, y + h - 1, 0xFF101216);
-        g.fill(x + 99, y + 27, x + 100, y + h - 1, 0xFF282D35);
+        g.fill(x, y + 26, x + w, y + 27, 0xFF292929);
+        g.fill(x + 1, y + 27, x + 99, y + h - 1, 0xFF0B0B0B);
+        g.fill(x + 99, y + 27, x + 100, y + h - 1, 0xFF292929);
         g.drawString(font, "FR4ST", x + 12, y + 8, 0xFFFFFFFF, false);
         g.drawString(font, "CLIENT", x + 51, y + 8, 0xFFAAAAAA, false);
-        g.drawString(font, category, x + 116, y + 9, 0xFFE2EDF7, false);
+        g.drawString(font, category, x + 116, y + 9, 0xFFF2F2F2, false);
         g.enableScissor(x + 3, y + 27, x + w - 3, y + h - 5);
         // Suppress vanilla button labels while rendering widgets. Labels are drawn once
         // below using the custom minimalist style; drawing both creates a dark doubled glyph.
@@ -215,16 +215,16 @@ public final class ClickGui extends Screen {
             boolean hovered = mouseX >= bx && mouseX < bx + bw && mouseY >= by && mouseY < by + bh;
             boolean nav = bx < x + 100;
             boolean selected = nav && button.getMessage().getString().equals(category);
-            int fill = selected ? 0xFF242424 : hovered ? 0xFF1D1D1D : 0x00000000;
+            int fill = selected ? 0xFF303030 : hovered ? 0xFF202020 : 0x00000000;
             if (fill != 0) g.fill(bx, by, bx + bw, by + bh, fill);
             if (selected) g.fill(bx, by, bx + 2, by + bh, 0xFFFFFFFF);
             String text = originalMessages.getOrDefault(button, button.getMessage()).getString();
-            int textColor = selected ? 0xFFFFFFFF : hovered ? 0xFFE8EDF3 : nav ? 0xFF999999 : 0xFFE5E5E5;
+            int textColor = selected ? 0xFFFFFFFF : hovered ? 0xFFE8EDF3 : nav ? 0xFFAAAAAA : 0xFFE8E8E8;
             g.drawString(font, font.plainSubstrByWidth(text, Math.max(12, bw - 12)),
                     bx + 7, by + (bh - 8) / 2, textColor, false);
         }
         g.disableScissor();
-        g.drawString(font, "SCROLL", x + w - 44, y + h - 14, 0xFF888888, false);
+        g.drawString(font, "SCROLL", x + w - 44, y + h - 14, 0xFF858585, false);
         SwordAutopilot auto = autopilot();
         if (category.equals("Configure") && auto != null) {
             PerformanceTracker.Record r = auto.performance.get(auto.aiSettings.profile);
@@ -296,7 +296,7 @@ public final class ClickGui extends Screen {
                 } else {
                     g.drawString(font, "BEST CHAMPION MODEL", dx, dy + 150, 0xFFE6E6E6, false);
                     g.drawString(font, "One champion is retained and saved after evaluation.", dx, dy + 166, 0xFFBDBDBD, false);
-                    g.drawString(font, "The other 399 training slots remain part of the batch.", dx, dy + 182, 0xFF999999, false);
+                    g.drawString(font, "The other 399 training slots remain part of the batch.", dx, dy + 182, 0xFFAAAAAA, false);
                 }
             }
             g.disableScissor();
