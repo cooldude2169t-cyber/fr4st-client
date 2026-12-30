@@ -24,7 +24,15 @@ public enum AiProfile {
     COMBO("Combo", SwordAutopilot.Weapon.SWORD, 2.8, false),
     KIT_PVP("KitBot", SwordAutopilot.Weapon.MIXED, 3.2, false),
     SMP_COMBAT("SMP Combat", SwordAutopilot.Weapon.MIXED, 3.2, false),
-    CUSTOM_KIT_DUELS("Custom Kit Duels", SwordAutopilot.Weapon.MIXED, 3.2, false);
+    CUSTOM_KIT_DUELS("Custom Kit Duels", SwordAutopilot.Weapon.MIXED, 3.2, false),
+    SWORD_DEFENSE("Sword - Guard", SwordAutopilot.Weapon.SWORD, 3.6, false),
+    SWORD_PRESSURE("Sword - Pressure", SwordAutopilot.Weapon.SWORD, 2.6, false),
+    MACE_COUNTER("Mace - Counter", SwordAutopilot.Weapon.MACE, 3.0, false),
+    SPEAR_REACH("Spear - Reach", SwordAutopilot.Weapon.SPEAR, 4.6, false),
+    AXE_CONTROL("Axe - Control", SwordAutopilot.Weapon.AXE, 3.1, false),
+    BOXING_FOOTWORK("Boxing - Footwork", SwordAutopilot.Weapon.BOXING, 2.8, false),
+    SUMO_EDGE("Sumo - Edge Guard", SwordAutopilot.Weapon.SUMO, 2.4, true),
+    UHC_SURVIVAL("UHC - Survival", SwordAutopilot.Weapon.UHC, 3.4, false);
 
     public final String label;
     public final SwordAutopilot.Weapon weapon;
