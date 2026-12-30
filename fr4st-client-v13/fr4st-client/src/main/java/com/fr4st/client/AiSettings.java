@@ -29,6 +29,11 @@ public final class AiSettings {
     public double aimLeadTicks = 3.0;
     /** How strongly measured positioning performance may adjust preferred range. */
     public double learningRate = 0.15;
+    /** Optional presentation and practice controls. */
+    public boolean compactHud = true;
+    public boolean showBotStatus = true;
+    public boolean showTrainingStats = true;
+    public boolean variedPractice = true;
 
     public static AiSettings load() {
         try {
