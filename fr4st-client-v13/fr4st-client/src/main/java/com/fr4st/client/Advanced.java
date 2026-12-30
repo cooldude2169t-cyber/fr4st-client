@@ -187,7 +187,7 @@ final class Advanced {
             boost(mc, player);
             return "rocket climbing";
         }
-        if (height >= 8 && distance < 18) {
+        if (distance < 18 && (height >= 8 || height > 2 && player.getDeltaMovement().y < 0)) {
             look(player, target.getBoundingBox().getCenter());
             if (height > 3 && player.getDeltaMovement().y < 0) {
                 if (!select(player, Items.MACE)) return "no mace in hotbar";
