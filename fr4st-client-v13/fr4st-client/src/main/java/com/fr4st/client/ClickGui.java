@@ -4,280 +4,150 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 
+/** Dark card-style menu: sidebar tabs and a two or three column grid. */
 public final class ClickGui extends Screen {
-    private static final String[] CATEGORIES = {"Overview", "Bot Lab", "Training", "Diagnostics"};
-    private static String category = "Overview";
+    private static final String[] TABS = {"Bots", "Modules", "Settings", "Stats"};
+    private static final int BG = 0xF20D0F14, SIDE = 0xFF12151C, CARD = 0xFF191D27,
+            HOVER = 0xFF232938, ACCENT = 0xFF5CC8FF, TEXT = 0xFFF0F4FA, DIM = 0xFF7D879A;
+    private static String tab = "Bots";
+    private record Card(Button button, Supplier<String> title, BooleanSupplier active, boolean nav) {}
     private final List<Module> modules;
-    private long opened;
-    private int scrollOffset;
-    private boolean showNeuralNetwork = false;
-
-    private int panelWidth() { return Math.max(1, Math.min(660, width - 24)); }
-    private int panelHeight() { return Math.max(1, Math.min(440, height - 24)); }
-    private int contentWidth(int preferred) { return Math.max(80, Math.min(preferred, panelWidth() - 146)); }
-    private int maxScroll() {
-        return switch (category) {
-            case "Bot Lab" -> 400;
-            case "Training" -> 240;
-            default -> 110;
-        };
-    }
+    private final List<Card> cards = new ArrayList<>();
+    private int scroll, maxScroll;
 
     public ClickGui(List<Module> modules) {
         super(Component.literal("Fr4st Client"));
         this.modules = modules;
     }
-
-
-    private int left() { return (width - panelWidth()) / 2; }
-    private int top() { return (height - panelHeight()) / 2; }
-
-    private static void fillRoundedRect(GuiGraphics g, int x, int y, int w, int h, int radius, int color) {
-        int r = Math.max(0, Math.min(radius, Math.min(w, h) / 2));
-        for (int row = 0; row < h; row++) {
-            int inset = 0;
-            if (row < r) {
-                double dy = r - row - 0.5;
-                inset = r - (int) Math.floor(Math.sqrt(Math.max(0, r * r - dy * dy)));
-            } else if (row >= h - r) {
-                double dy = row - (h - r) + 0.5;
-                inset = r - (int) Math.floor(Math.sqrt(Math.max(0, r * r - dy * dy)));
-            }
-            g.fill(x + inset, y + row, x + w - inset, y + row + 1, color);
-        }
-    }
-
-    @Override
-    protected void init() {
-        if (opened == 0) opened = System.currentTimeMillis();
-        int y = top() + 46;
-        for (String name : CATEGORIES) {
-            addRenderableWidget(Button.builder(Component.literal(name), b -> {
-                category = name;
-                rebuildWidgets();
-            }).bounds(left() + 10, y, 92, 24).build());
-            y += 24;
-        }
-        y = top() + 88 - scrollOffset;
-        if (category.equals("Bot Lab")) {
-            SwordAutopilot auto = autopilot();
-            if (auto != null) {
-                addRenderableWidget(Button.builder(Component.literal(auto.isContinuousTraining()
-                        ? "Stop continuous training" : "Start continuous training"), b -> {
-                    auto.toggleContinuousTraining();
-                    rebuildWidgets();
-                }).bounds(left() + 122, y, contentWidth(230), 20).build());
-                y += 25;
-            }
-        }
-        if (category.equals("Training")) {
-            SwordAutopilot auto = autopilot();
-            if (auto != null) {
-                addRenderableWidget(Button.builder(Component.literal(auto.isContinuousTraining()
-                        ? "Stop continuous training" : "Start continuous training"), b -> {
-                    auto.toggleContinuousTraining();
-                    rebuildWidgets();
-                }).bounds(left() + 122, y, contentWidth(230), 20).build());
-                y += 25;
-            }
-            addRenderableWidget(Button.builder(Component.literal("Neural network: " + (showNeuralNetwork ? "SHOWN" : "HIDDEN")), b -> {
-                showNeuralNetwork = !showNeuralNetwork;
-                rebuildWidgets();
-            }).bounds(left() + 122, y, contentWidth(220), 20).build());
-        }
-
-    }
+    private int w() { return Math.max(1, Math.min(560, width - 20)); }
+    private int h() { return Math.max(1, Math.min(340, height - 20)); }
+    private int left() { return (width - w()) / 2; }
+    private int top() { return (height - h()) / 2; }
 
     private SwordAutopilot autopilot() {
         for (Module module : modules) if (module instanceof SwordAutopilot auto) return auto;
         return null;
     }
 
-    private static String skill(SwordAutopilot auto) {
-        return "Practice style: " + (auto.ht1 ? "HT1-style simulation" : "Standard");
-    }
-
-    private static Component label(Module m) {
-        return Component.literal(m.name + (m.enabled() ? "  [ON]" : "  [OFF]"));
-    }
-
-    @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
-        // Keep the panel and its widgets on the same fixed screen-space anchor.
-        // Animating only the panel made controls appear to drift during opening.
-        int x = left(), y = top(), w = panelWidth(), h = panelHeight();
-        g.fill(x - 5, y - 5, x + w + 5, y + h + 5, 0x70000000);
-        fillRoundedRect(g, x, y, w, h, 9, 0xFF111111);
-        fillRoundedRect(g, x, y, w, 2, 8, 0xFFE8E8E8);
-        g.fill(x, y + 34, x + w, y + 35, 0xFF292929);
-        fillRoundedRect(g, x + 1, y + 36, 108, h - 37, 7, 0xFF0B0B0B);
-        g.fill(x + 109, y + 36, x + 110, y + h - 1, 0xFF292929);
-        fillRoundedRect(g, x + 116, y + 42, w - 128, h - 54, 7, 0xFF151515);
-        g.drawString(font, "FR4ST", x + 14, y + 11, 0xFFFFFFFF, false);
-        g.drawString(font, "CLIENT", x + 53, y + 11, 0xFFAAAAAA, false);
-        g.drawString(font, "v0.2.5", x + w - 48, y + 11, 0xFF858585, false);
-        g.drawString(font, category.toUpperCase(), x + 126, y + 48, 0xFFF2F2F2, false);
-        if (category.equals("Overview")) {
-            int enabledCount = 0;
-            for (Module module : modules) if (module.enabled()) enabledCount++;
-            g.drawString(font, "CLIENT OVERVIEW", x + 126, y + 104, 0xFFFFFFFF, false);
-            g.drawString(font, "Offline model training and client status", x + 126, y + 122, 0xFFAAAAAA, false);
-            g.drawString(font, "Session: " + (minecraft.player != null && minecraft.level != null ? "world loaded" : "menu / disconnected"), x + 126, y + 158, 0xFFCCCCCC, false);
-            g.drawString(font, "Registered components: " + modules.size(), x + 126, y + 178, 0xFFCCCCCC, false);
-            g.drawString(font, "Active components: " + enabledCount, x + 126, y + 194, 0xFFCCCCCC, false);
-            SwordAutopilot overviewAuto = autopilot();
-            if (overviewAuto != null) {
-                g.drawString(font, "Offline model: " + (overviewAuto.neuralPolicyTrained() ? "trained" : "not trained"), x + 126, y + 222, 0xFFCCCCCC, false);
-                g.drawString(font, "Training episodes: " + overviewAuto.neuralTrainingEpisodes(), x + 126, y + 238, 0xFFCCCCCC, false);
-            }
+    @Override protected void init() {
+        cards.clear();
+        int y = top() + 36;
+        for (String name : TABS) {
+            add(left() + 8, y, 84, 22, () -> name, () -> tab.equals(name), () -> {
+                tab = name; scroll = 0;
+            }, true);
+            y += 26;
         }
-        g.drawString(font, "CLIENT  /  CONTROL PANEL", x + 126, y + 62, 0xFF858585, false);
-        g.enableScissor(x + 4, y + 36, x + w - 4, y + h - 5);
-        // Suppress vanilla button labels while rendering widgets. Labels are drawn once
-        // below using the custom minimalist style; drawing both creates a dark doubled glyph.
-        java.util.Map<Button, Component> originalMessages = new java.util.IdentityHashMap<>();
-        for (var child : children()) {
-            if (child instanceof Button button) {
-                originalMessages.put(button, button.getMessage());
-                button.setMessage(Component.empty());
-            }
-        }
-        super.render(g, mouseX, mouseY, delta);
-        for (var entry : originalMessages.entrySet()) entry.getKey().setMessage(entry.getValue());
-        // Flat, low-contrast controls; custom labels are rendered exactly once.
-        for (var child : children()) {
-            if (!(child instanceof Button button)) continue;
-            int bx = button.getX();
-            int by = button.getY();
-            int bw = button.getWidth();
-            int bh = button.getHeight();
-            boolean hovered = mouseX >= bx && mouseX < bx + bw && mouseY >= by && mouseY < by + bh;
-            boolean nav = bx < x + 110;
-            boolean selected = nav && button.getMessage().getString().equals(category);
-            // Paint over vanilla widget sprites so no Minecraft button texture remains.
-            fillRoundedRect(g, bx, by, bw, bh, 5, nav ? 0xFF0B0B0B : 0xFF1A1A1A);
-            int fill = selected ? 0xFF303030 : hovered ? 0xFF202020 : 0x00000000;
-            if (fill != 0) fillRoundedRect(g, bx, by, bw, bh, 5, fill);
-            if (selected) fillRoundedRect(g, bx, by, 2, bh, 1, 0xFFFFFFFF);
-            String text = originalMessages.getOrDefault(button, button.getMessage()).getString();
-            String visibleText = font.plainSubstrByWidth(text, Math.max(12, bw - 12));
-            int textColor = selected ? 0xFFFFFFFF : hovered ? 0xFFE8EDF3 : nav ? 0xFFAAAAAA : 0xFFE8E8E8;
-            int textX = bx + (bw - font.width(visibleText)) / 2;
-            g.drawString(font, visibleText, textX, by + (bh - 8) / 2, textColor, false);
-        }
-        g.disableScissor();
-        g.enableScissor(x + 4, y + 36, x + w - 4, y + h - 5);
-        g.drawString(font, "SCROLL", x + w - 44, y + h - 14, 0xFF858585, false);
-        g.disableScissor();
         SwordAutopilot auto = autopilot();
-        if (category.equals("Bot Lab") && auto != null) {
-            PerformanceTracker.Record r = auto.performance.get(auto.aiSettings.profile);
-            int tx = x + 126;
-            int maxTextWidth = Math.max(64, w - 144);
-            g.enableScissor(x + 120, y + 76, x + w - 8, y + h - 8);
-            int ty = y + 236 - scrollOffset;
-            g.drawString(font, font.plainSubstrByWidth("Selected mode: " + auto.aiSettings.profile.label, maxTextWidth), tx, ty, 0xFFFFFFFF, false);
-            g.drawString(font, font.plainSubstrByWidth("Observed combat index: " + (r.engagements == 0 ? "N/A" : r.observedCombatScore() + "/100"), maxTextWidth), tx, ty + 12, 0xFFFFFFFF, false);
-            g.drawString(font, font.plainSubstrByWidth("Aim: " + (r.aimSamples == 0 ? "N/A" : r.aimScore() + "%"), maxTextWidth), tx, ty + 24, 0xFFFFFFFF, false);
-            g.drawString(font, font.plainSubstrByWidth("Position: " + (r.spacingSamples == 0 ? "N/A" : r.positioningScore() + "%"), maxTextWidth), tx, ty + 36, 0xFFFFFFFF, false);
-            g.drawString(font, font.plainSubstrByWidth("Damage trade: " + (r.damageDealt + r.damageTaken == 0 ? "N/A" : r.damageTradeScore() + "%"), maxTextWidth), tx, ty + 48, 0xFFFFFFFF, false);
-            g.drawString(font, font.plainSubstrByWidth("Targets " + r.targetEliminations + " / deaths " + r.playerDeaths + " / engagements " + r.engagements, maxTextWidth), tx, ty + 60, 0xFFFFFFFF, false);
-            g.drawString(font, font.plainSubstrByWidth("Samples: aim " + r.aimSamples + " / position " + r.spacingSamples, maxTextWidth), tx, ty + 72, 0xFFFFFFFF, false);
-            String weakness = r.aimSamples == 0 && r.spacingSamples == 0 ? "Weakness analysis: collecting data"
-                    : r.aimSamples > 0 && r.aimScore() < 60 ? "Weakness: aim alignment"
-                    : r.spacingSamples > 0 && r.positioningScore() < 60 ? "Weakness: positioning"
-                    : r.damageDealt + r.damageTaken > 0 && r.damageTradeScore() < 50 ? "Weakness: damage trade"
-                    : "No measured weakness threshold crossed";
-            g.drawString(font, font.plainSubstrByWidth(weakness, maxTextWidth), tx, ty + 84, 0xFFCCCCCC, false);
-            g.drawString(font, "Objective completion is not measured by this client.", tx, ty + 96, 0xFFCCCCCC, false);
-            g.drawString(font, "HT1 is a target, not a verified rank.", tx, ty + 108, 0xFFFFFFFF, false);
-            g.drawString(font, "Offline synthetic training", tx, ty + 128, 0xFFFFFFFF, false);
-            g.drawString(font, "Model: " + (auto.neuralPolicyTrained() ? "trained" : "not trained")
-                    + " | episodes: " + auto.neuralTrainingEpisodes(), tx, ty + 140, 0xFFFFFFFF, false);
-            g.drawString(font, font.plainSubstrByWidth("Last run: " + auto.trainingSummary, maxTextWidth),
-                    tx, ty + 152, 0xFFCCCCCC, false);
-            g.drawString(font, "Saved model: BEST CHAMPION ONLY", tx, ty + 164, 0xFFFFFFFF, false);
-            g.drawString(font, font.plainSubstrByWidth("Candidates are evaluated internally; only the champion is saved/displayed.", maxTextWidth),
-                    tx, ty + 176, 0xFFCCCCCC, false);
-            g.disableScissor();
+        if (auto == null) return;
+        List<Object[]> items = new ArrayList<>();
+        if (tab.equals("Bots")) {
+            item(items, () -> auto.enabled() ? "Autopilot: ON" : "Autopilot: OFF", auto::enabled,
+                    () -> auto.setEnabled(!auto.enabled()));
+            for (AiProfile p : AiProfile.values())
+                item(items, () -> p.label, () -> auto.aiSettings.profile == p, () -> auto.selectProfile(p));
+        } else if (tab.equals("Modules")) {
+            for (Module m : modules)
+                item(items, () -> m.name, m::enabled, () -> m.setEnabled(!m.enabled()));
+        } else if (tab.equals("Settings")) {
+            AiSettings s = auto.aiSettings;
+            item(items, () -> "Personality: " + pretty(s.personality), () -> false,
+                    () -> auto.selectPersonality(next(s.personality)));
+            item(items, () -> "Style: " + pretty(auto.style), () -> false, () -> auto.style = next(auto.style));
+            item(items, () -> "Mace: " + pretty(s.maceTechnique), () -> false, () -> s.maceTechnique = next(s.maceTechnique));
+            item(items, () -> "Spear: " + pretty(s.spearTechnique), () -> false, () -> s.spearTechnique = next(s.spearTechnique));
+            item(items, () -> "Telemetry", () -> s.trainingTelemetry, () -> s.trainingTelemetry = !s.trainingTelemetry);
+            item(items, () -> "Adaptive", () -> s.adaptiveLearning, () -> s.adaptiveLearning = !s.adaptiveLearning);
+            item(items, () -> "Edge safety", () -> s.edgeSafety, () -> s.edgeSafety = !s.edgeSafety);
+            item(items, () -> "Neural sword", () -> s.neuralSword, () -> s.neuralSword = !s.neuralSword);
+            item(items, () -> "Reaction x" + s.reactionScale, () -> false,
+                    () -> s.reactionScale = s.reactionScale >= 2.0 ? 0.5 : s.reactionScale + 0.25);
+            item(items, () -> "Aim lead: " + s.aimLeadTicks, () -> false,
+                    () -> s.aimLeadTicks = s.aimLeadTicks >= 5 ? 0 : Math.min(5, s.aimLeadTicks + 1));
+            item(items, () -> "Sword training", auto::isContinuousTraining, auto::toggleContinuousTraining);
         }
-        if (category.equals("Training")) {
-            int dx = x + 126;
-            int dy = y + 108 - scrollOffset;
-            int enabled = 0;
-            for (Module module : modules) if (module.enabled()) enabled++;
-            g.enableScissor(x + 120, y + 76, x + w - 8, y + h - 8);
-            g.drawString(font, "TRAINING OVERVIEW", dx, dy, 0xFFFFFFFF, false);
-            g.drawString(font, "Client session: " + (minecraft.player != null && minecraft.level != null ? "world loaded" : "menu / disconnected"), dx, dy + 20, 0xFFCCCCCC, false);
-            g.drawString(font, "Loaded modules: " + modules.size(), dx, dy + 36, 0xFFCCCCCC, false);
-            g.drawString(font, "Enabled modules: " + enabled, dx, dy + 52, 0xFFCCCCCC, false);
-            SwordAutopilot devAuto = autopilot();
-            if (devAuto != null) {
-                g.drawString(font, "Training: " + (devAuto.isContinuousTraining() ? "RUNNING" : "STOPPED"), dx, dy + 68, 0xFFCCCCCC, false);
-                g.drawString(font, "Episodes completed: " + devAuto.neuralTrainingEpisodes(), dx, dy + 84, 0xFFCCCCCC, false);
-                g.drawString(font, "Champion model: " + (devAuto.neuralPolicyTrained() ? "available" : "not trained"), dx, dy + 100, 0xFFCCCCCC, false);
-                g.drawString(font, font.plainSubstrByWidth("Live: " + devAuto.trainingSummary, Math.max(64, w - 144)), dx, dy + 116, 0xFFCCCCCC, false);
-                int barWidth = Math.max(64, w - 150);
-                fillRoundedRect(g, dx, dy + 136, barWidth, 6, 3, 0xFF303030);
-                int progressWidth = barWidth * devAuto.trainingBatchProgress() / 400;
-                if (progressWidth > 0) fillRoundedRect(g, dx, dy + 136, progressWidth, 6, 3, 0xFFE8E8E8);
-            }
-            g.drawString(font, font.plainSubstrByWidth("Synthetic scenarios only; no live-player actions run here.", Math.max(64, w - 144)), dx, dy + 154, 0xFFAAAAAA, false);
-            if (showNeuralNetwork) {
-                int networkY = dy + 174;
-                int available = Math.max(120, w - 156);
-                int[] layerX = {dx, dx + available / 3, dx + (available * 2) / 3, dx + available};
-                int[] layerSizes = {8, 32, 32, 6};
-                String[] layerNames = {"INPUT", "HIDDEN 1", "HIDDEN 2", "OUTPUT"};
-                String[] layerTypes = {"8 FEATURES", "32 ReLU", "32 ReLU", "6 ACTIONS"};
-                for (int layer = 0; layer < layerSizes.length; layer++) {
-                    g.drawString(font, layerNames[layer], layerX[layer], networkY, 0xFFE6E6E6, false);
-                    g.drawString(font, layerTypes[layer], layerX[layer], networkY + 12, 0xFFAAAAAA, false);
-                    for (int node = 0; node < layerSizes[layer]; node++) {
-                        int columns = layer == 1 || layer == 2 ? 4 : 1;
-                        int nodeX = layerX[layer] + (columns == 4 ? (node % columns) * 7 : 5);
-                        int nodeY = networkY + 30 + (columns == 4 ? (node / columns) * 9 : node * 9);
-                        fillRoundedRect(g, nodeX, nodeY, 5, 5, 2, layer == 3 ? 0xFFE8E8E8 : 0xFF858585);
-                    }
-                }
-                g.drawString(font, "8 → 32 → 32 → 6", dx, networkY + 112, 0xFFFFFFFF, false);
-                g.drawString(font, "ReLU hidden layers · softmax action output", dx, networkY + 128, 0xFFAAAAAA, false);
-                g.drawString(font, "Actions: approach / retreat / left / right / hold / attack", dx,
-                        networkY + 144, 0xFFCCCCCC, false);
-                g.drawString(font, "Live weights are stored locally in the model file.", dx,
-                        networkY + 160, 0xFFAAAAAA, false);
-            } else {
-                g.drawString(font, "NEURAL NETWORK", dx, dy + 180, 0xFFE6E6E6, false);
-                g.drawString(font, "Turn on the network toggle above to inspect its layout.", dx,
-                        dy + 196, 0xFFAAAAAA, false);
-            }
-            g.disableScissor();
-        }
-        if (category.equals("Diagnostics")) {
-            int enabledCount = 0;
-            for (Module module : modules) if (module.enabled()) enabledCount++;
-            g.enableScissor(x + 120, y + 76, x + w - 8, y + h - 8);
-            g.drawString(font, "CLIENT DIAGNOSTICS", x + 126, y + 108, 0xFFFFFFFF, false);
-            g.drawString(font, "Session: " + (minecraft.player != null && minecraft.level != null ? "world loaded" : "menu / disconnected"), x + 126, y + 132, 0xFFCCCCCC, false);
-            g.drawString(font, "Registered components: " + modules.size(), x + 126, y + 152, 0xFFCCCCCC, false);
-            g.drawString(font, "Active components: " + enabledCount, x + 126, y + 168, 0xFFCCCCCC, false);
-            g.drawString(font, "Diagnostics are read-only.", x + 126, y + 196, 0xFFAAAAAA, false);
-            g.disableScissor();
+        int columns = w() >= 420 ? 3 : 2;
+        int areaX = left() + 108, areaY = top() + 36;
+        int cardW = (w() - 116 - (columns - 1) * 6) / columns;
+        int visibleRows = Math.max(1, (h() - 44) / 34);
+        maxScroll = Math.max(0, (items.size() + columns - 1) / columns - visibleRows);
+        scroll = Math.min(scroll, maxScroll);
+        for (int i = scroll * columns; i < items.size() && i < (scroll + visibleRows) * columns; i++) {
+            Object[] item = items.get(i);
+            int cell = i - scroll * columns;
+            @SuppressWarnings("unchecked") Supplier<String> title = (Supplier<String>) item[0];
+            add(areaX + (cell % columns) * (cardW + 6), areaY + (cell / columns) * 34, cardW, 28,
+                    title, (BooleanSupplier) item[1], (Runnable) item[2], false);
         }
     }
-
-    @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        int next = Math.max(0, Math.min(maxScroll(), scrollOffset - (int) Math.signum(scrollY) * 24));
-        if (next != scrollOffset) {
-            scrollOffset = next;
+    private static void item(List<Object[]> list, Supplier<String> title, BooleanSupplier active, Runnable action) {
+        list.add(new Object[] {title, active, action});
+    }
+    private void add(int x, int y, int cw, int ch, Supplier<String> title, BooleanSupplier active,
+                     Runnable action, boolean nav) {
+        Button button = Button.builder(Component.literal(title.get()), b -> {
+            action.run();
+            SwordAutopilot auto = autopilot();
+            if (auto != null) auto.aiSettings.save();
             rebuildWidgets();
+        }).bounds(x, y, cw, ch).build();
+        addRenderableWidget(button);
+        cards.add(new Card(button, title, active, nav));
+    }
+    private static <E extends Enum<E>> E next(E value) {
+        E[] all = value.getDeclaringClass().getEnumConstants();
+        return all[(value.ordinal() + 1) % all.length];
+    }
+    private static String pretty(Enum<?> value) {
+        return value.name().replace('_', ' ').toLowerCase(java.util.Locale.ROOT);
+    }
+
+    @Override public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
+        super.render(g, mouseX, mouseY, delta);
+        int x = left(), y = top();
+        g.fill(x, y, x + w(), y + h(), BG);
+        g.fill(x, y + 28, x + 100, y + h(), SIDE);
+        g.fill(x, y, x + w(), y + 2, ACCENT);
+        g.drawString(font, "FR4ST", x + 10, y + 11, ACCENT, false);
+        g.drawString(font, "CLIENT", x + 44, y + 11, TEXT, false);
+        g.drawString(font, "v0.2.6", x + w() - 40, y + 11, DIM, false);
+        for (Card card : cards) {
+            Button b = card.button();
+            int bx = b.getX(), by = b.getY(), bw = b.getWidth(), bh = b.getHeight();
+            boolean hovered = mouseX >= bx && mouseX < bx + bw && mouseY >= by && mouseY < by + bh;
+            boolean on = card.active().getAsBoolean();
+            g.fill(bx, by, bx + bw, by + bh, hovered ? HOVER : card.nav() ? SIDE : CARD);
+            if (on) g.fill(bx, by, bx + 2, by + bh, ACCENT);
+            g.drawString(font, font.plainSubstrByWidth(card.title().get(), bw - 14),
+                    bx + 8, by + (bh - 8) / 2, on ? ACCENT : TEXT, false);
         }
+        SwordAutopilot auto = autopilot();
+        if (tab.equals("Stats") && auto != null) {
+            PerformanceTracker.Record r = auto.performance.get(auto.aiSettings.profile);
+            String[] lines = {
+                    auto.aiSettings.profile.label,
+                    "Aim: " + (r.aimSamples == 0 ? "N/A" : r.aimScore() + "%"),
+                    "Position: " + (r.spacingSamples == 0 ? "N/A" : r.positioningScore() + "%"),
+                    "Damage trade: " + (r.damageDealt + r.damageTaken == 0 ? "N/A" : r.damageTradeScore() + "%"),
+                    "Kills " + r.targetEliminations + " / deaths " + r.playerDeaths,
+                    "Model episodes: " + auto.neuralTrainingEpisodes(),
+                    "Training: " + auto.trainingSummary
+            };
+            for (int i = 0; i < lines.length; i++)
+                g.drawString(font, font.plainSubstrByWidth(lines[i], w() - 120),
+                        x + 112, y + 40 + i * 16, i == 0 ? ACCENT : TEXT, false);
+        }
+        if (maxScroll > 0) g.drawString(font, "scroll", x + w() - 38, y + h() - 10, DIM, false);
+    }
+    @Override public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        int next = Math.max(0, Math.min(maxScroll, scroll - (int) Math.signum(scrollY)));
+        if (next != scroll) { scroll = next; rebuildWidgets(); }
         return true;
     }
-
-    @Override
-    public boolean isPauseScreen() { return false; }
+    @Override public boolean isPauseScreen() { return false; }
 }
