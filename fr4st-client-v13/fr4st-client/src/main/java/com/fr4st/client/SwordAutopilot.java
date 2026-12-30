@@ -88,7 +88,8 @@ public final class SwordAutopilot extends Module {
         if (next != target) {
             target = next;
             if (target != null && aiSettings.trainingTelemetry) performance.engagement(aiSettings.profile);
-            reaction = (int)Math.ceil((ht1 ? 3 : config.reactionTicks) * aiSettings.reactionScale);
+            reaction = reactionDelay();
+            if (target != null) lastTargetHealth = target.getHealth();
         }
         if (target == null) { release(mc); status = "searching"; return; }
         if (reaction > 0) { reaction--; release(mc); status = "reacting"; return; }
@@ -137,6 +138,7 @@ public final class SwordAutopilot extends Module {
         if (opponentRecovery > 0) opponentRecovery--;
         if (target.swinging && opponentRecovery == 0) opponentRecovery = 12;
         double hold = aiSettings.profile.preferredRange + stats.get(aiSettings.profile.name()).spacing
+                + adaptiveRangeAdjustment()
                 + (style == Style.DEFENSIVE ? 0.3 : style == Style.AGGRESSIVE ? -0.3 : 0)
                 + (aiSettings.personality == AiSettings.Personality.TACTICAL && opponentRecovery > 0 ? -0.35 : 0)
                 + (ht1 && opponentRecovery == 0 && player.getAttackStrengthScale(0) < 0.9f ? 0.7 : 0);
@@ -144,7 +146,7 @@ public final class SwordAutopilot extends Module {
         mc.options.keyDown.setDown(retreat || distance < hold - 0.8);
         mc.options.keyLeft.setDown(distance < 5 && strafeDir < 0);
         mc.options.keyRight.setDown(distance < 5 && strafeDir > 0);
-        if (aiSettings.profile.arenaAwareness) {
+        if (aiSettings.edgeSafety && aiSettings.profile.arenaAwareness) {
             double yaw = Math.toRadians(player.getYRot());
             Vec3 ahead = new Vec3(-Math.sin(yaw), 0, Math.cos(yaw));
             Vec3 side = new Vec3(ahead.z, 0, -ahead.x);
@@ -161,6 +163,29 @@ public final class SwordAutopilot extends Module {
         } else if (distance <= config.attackRange + 0.5) {
             attack(mc, player);
         }
+    }
+
+    private int reactionDelay() {
+        double scale = aiSettings.reactionScale;
+        if (aiSettings.adaptiveLearning && aiSettings.personality == AiSettings.Personality.ADAPTIVE) {
+            PerformanceTracker.Record record = performance.get(aiSettings.profile);
+            if (record.aimSamples >= 40 && record.aimScore() < 55) scale *= 1.15;
+            else if (record.aimSamples >= 40 && record.aimScore() > 85) scale *= 0.9;
+        }
+        return Math.max(1, Math.min(20, (int)Math.ceil((ht1 ? 3 : config.reactionTicks) * scale)));
+    }
+
+    /** Small, bounded range adjustments learned only from observed samples. */
+    private double adaptiveRangeAdjustment() {
+        if (!aiSettings.adaptiveLearning || aiSettings.personality != AiSettings.Personality.ADAPTIVE)
+            return 0.0;
+        PerformanceTracker.Record record = performance.get(aiSettings.profile);
+        if (record.spacingSamples < 30) return 0.0;
+        double miss = 100.0 - record.positioningScore();
+        double trade = record.damageDealt + record.damageTaken == 0
+                ? 50.0 : record.damageTradeScore();
+        double adjustment = (miss > 45 ? 0.15 : -0.05) + (trade < 45 ? 0.15 : trade > 70 ? -0.05 : 0.0);
+        return Mth.clamp(adjustment * aiSettings.learningRate / 0.15, -0.35, 0.35);
     }
 
     private void applyPersonality() {
@@ -199,10 +224,11 @@ public final class SwordAutopilot extends Module {
             if (distance > range) continue;
             Vec3 direction = living.getBoundingBox().getCenter().subtract(player.getEyePosition()).normalize();
             double alignment = player.getLookAngle().dot(direction);
+            double threat = living.swinging ? -0.35 : 0.0;
             double score = distance + (living instanceof Player ? -1.25 : 1.5)
                     + (1.0 - alignment) * 2.0
                     + (living.getHealth() / Math.max(1.0f, living.getMaxHealth())) * 0.35
-                    - (living == target ? 0.8 : 0.0);
+                    + threat - (living == target ? 0.8 : 0.0);
             if (score < bestScore) { best = living; bestScore = score; }
         }
         return best;
@@ -365,7 +391,9 @@ public final class SwordAutopilot extends Module {
     }
 
     private void aim(LocalPlayer player, LivingEntity entity) {
-        Vec3 d = entity.position().add(entity.getDeltaMovement().multiply(ht1 ? 2 : 0, 0, ht1 ? 2 : 0)).add(0, entity.getBbHeight() * 0.7, 0).subtract(player.getEyePosition());
+        double lead = Math.max(0.0, Math.min(aiSettings.aimLeadTicks, player.distanceTo(entity) / 8.0));
+        Vec3 predicted = entity.position().add(entity.getDeltaMovement().scale(lead));
+        Vec3 d = predicted.add(0, entity.getBbHeight() * 0.7, 0).subtract(player.getEyePosition());
         double yaw = Math.toDegrees(Math.atan2(d.z, d.x)) - 90 + errorYaw;
         double pitch = -Math.toDegrees(Math.atan2(d.y, Math.hypot(d.x, d.z))) + errorPitch;
         player.setYRot(player.getYRot() + step(Mth.wrapDegrees((float) yaw - player.getYRot())));
