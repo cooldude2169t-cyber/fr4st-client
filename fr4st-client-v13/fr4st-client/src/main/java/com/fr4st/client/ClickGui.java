@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
+import java.util.function.IntConsumer;
 
 /** Nine-tab practice control panel. */
 public final class ClickGui extends Screen {
@@ -19,9 +20,12 @@ public final class ClickGui extends Screen {
             HOVER = 0xFF232938, ACCENT = 0xFF5CC8FF, TEXT = 0xFFF0F4FA, DIM = 0xFF7D879A;
     private static String tab = "Dashboard";
     private record Card(Button button, Supplier<String> title, BooleanSupplier active, boolean nav) {}
+    private record Choice(String label, List<String> options, Supplier<String> selected, IntConsumer choose) {}
+    private record OpenChoice(Choice choice, int x, int y, int width) {}
     private final List<Module> modules;
     private final List<Card> cards = new ArrayList<>();
     private int scroll, maxScroll;
+    private OpenChoice openChoice;
 
     public ClickGui(List<Module> modules) {
         super(Component.literal("Fr4st Client"));
@@ -78,14 +82,21 @@ public final class ClickGui extends Screen {
                 }
             }
             case "Bot Settings" -> {
-                item(items, () -> "Personality: " + pretty(settings.personality), () -> false,
-                        () -> auto.selectPersonality(next(settings.personality)));
-                item(items, () -> "Style: " + pretty(auto.style), () -> false,
-                        () -> auto.style = next(auto.style));
-                item(items, () -> "Mace technique: " + pretty(settings.maceTechnique), () -> false,
-                        () -> settings.maceTechnique = next(settings.maceTechnique));
-                item(items, () -> "Spear technique: " + pretty(settings.spearTechnique), () -> false,
-                        () -> settings.spearTechnique = next(settings.spearTechnique));
+                choice(items, "Personality", java.util.Arrays.stream(AiSettings.Personality.values())
+                                .map(ClickGui::pretty).toList(),
+                        () -> pretty(settings.personality),
+                        i -> auto.selectPersonality(AiSettings.Personality.values()[i]));
+                choice(items, "Style", java.util.Arrays.stream(SwordAutopilot.Style.values())
+                                .map(ClickGui::pretty).toList(),
+                        () -> pretty(auto.style), i -> auto.style = SwordAutopilot.Style.values()[i]);
+                choice(items, "Mace technique", java.util.Arrays.stream(AiSettings.MaceTechnique.values())
+                                .map(ClickGui::pretty).toList(),
+                        () -> pretty(settings.maceTechnique),
+                        i -> settings.maceTechnique = AiSettings.MaceTechnique.values()[i]);
+                choice(items, "Spear technique", java.util.Arrays.stream(AiSettings.SpearTechnique.values())
+                                .map(ClickGui::pretty).toList(),
+                        () -> pretty(settings.spearTechnique),
+                        i -> settings.spearTechnique = AiSettings.SpearTechnique.values()[i]);
                 item(items, () -> "Telemetry: " + onOff(settings.telemetry),
                         () -> settings.telemetry, () -> settings.telemetry = !settings.telemetry);
                 item(items, () -> "Adaptive learning: " + onOff(settings.adaptiveLearning),
@@ -191,8 +202,15 @@ public final class ClickGui extends Screen {
             Object[] entry = items.get(i);
             int cell = i - scroll * columns;
             @SuppressWarnings("unchecked") Supplier<String> title = (Supplier<String>) entry[0];
-            add(areaX + (cell % columns) * (cardW + 8), areaY + (cell / columns) * 34,
-                    cardW, 28, title, (BooleanSupplier) entry[1], (Runnable) entry[2], false);
+            int cx = areaX + (cell % columns) * (cardW + 8);
+            int cy = areaY + (cell / columns) * 34;
+            if (entry.length > 3) {
+                Choice choice = (Choice) entry[3];
+                add(cx, cy, cardW, 28, () -> choice.label() + ": " + choice.selected().get() + "  v",
+                        () -> false, () -> openChoice = new OpenChoice(choice, cx, cy, cardW), false);
+            } else {
+                add(cx, cy, cardW, 28, title, (BooleanSupplier) entry[1], (Runnable) entry[2], false);
+            }
         }
     }
 
@@ -204,6 +222,12 @@ public final class ClickGui extends Screen {
 
     private static void info(List<Object[]> list, String value) {
         item(list, () -> value, () -> false, () -> {});
+    }
+
+    private static void choice(List<Object[]> list, String label, List<String> options,
+                               Supplier<String> selected, IntConsumer choose) {
+        list.add(new Object[] {() -> label, () -> false, (Runnable) () -> {},
+                new Choice(label, options, selected, choose)});
     }
 
     private static void item(List<Object[]> list, Supplier<String> title,
@@ -261,6 +285,50 @@ public final class ClickGui extends Screen {
             graphics.drawString(font, "scroll " + (scroll + 1) + "/" + (maxScroll + 1),
                     x + w() - 82, y + h() - 11, DIM, false);
         }
+        if (openChoice != null) {
+            OpenChoice open = openChoice;
+            int rowH = 20;
+            int popupH = open.choice().options().size() * rowH;
+            int popupY = open.y() + 28;
+            if (popupY + popupH > top() + h() - 5) popupY = open.y() - popupH;
+            graphics.fill(open.x(), popupY, open.x() + open.width(), popupY + popupH, 0xFF0B0E14);
+            graphics.fill(open.x(), popupY, open.x() + open.width(), popupY + 1, ACCENT);
+            for (int i = 0; i < open.choice().options().size(); i++) {
+                int ry = popupY + i * rowH;
+                String option = open.choice().options().get(i);
+                boolean selected = option.equals(open.choice().selected().get());
+                boolean hovered = mouseX >= open.x() && mouseX < open.x() + open.width()
+                        && mouseY >= ry && mouseY < ry + rowH;
+                graphics.fill(open.x() + 1, ry + 1, open.x() + open.width() - 1,
+                        ry + rowH, hovered ? HOVER : 0xFF0B0E14);
+                graphics.drawString(font, option, open.x() + 8, ry + 6,
+                        selected ? ACCENT : TEXT, false);
+            }
+        }
+    }
+
+    @Override public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (openChoice != null && button == 0) {
+            OpenChoice open = openChoice;
+            int popupY = open.y() + 28;
+            int popupH = open.choice().options().size() * 20;
+            if (popupY + popupH > top() + h() - 5) popupY = open.y() - popupH;
+            if (mouseX >= open.x() && mouseX < open.x() + open.width()
+                    && mouseY >= popupY && mouseY < popupY + popupH) {
+                int index = (int) ((mouseY - popupY) / 20);
+                if (index >= 0 && index < open.choice().options().size()) {
+                    open.choice().choose().accept(index);
+                    openChoice = null;
+                    SwordAutopilot auto = autopilot();
+                    if (auto != null) auto.aiSettings.save();
+                    rebuildWidgets();
+                }
+                return true;
+            }
+            openChoice = null;
+            rebuildWidgets();
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
     }
 
     @Override public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
