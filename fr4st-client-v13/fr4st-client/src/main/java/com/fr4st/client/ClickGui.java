@@ -7,7 +7,7 @@ import net.minecraft.network.chat.Component;
 import java.util.List;
 
 public final class ClickGui extends Screen {
-    private static final String[] CATEGORIES = {"Combat", "Visuals", "Macros", "Autopilot", "Configure", "Dev"};
+    private static final String[] CATEGORIES = {"Overview", "Bot Lab", "Training", "Diagnostics"};
     private static String category = "Combat";
     private final List<Module> modules;
     private long opened;
@@ -20,9 +20,8 @@ public final class ClickGui extends Screen {
     private int contentWidth(int preferred) { return Math.max(80, Math.min(preferred, panelWidth() - 146)); }
     private int maxScroll() {
         return switch (category) {
-            case "Configure" -> 400;
-            case "Dev" -> 4800;
-            case "Autopilot" -> 190;
+            case "Bot Lab" -> 400;
+            case "Training" -> 4800;
             default -> 110;
         };
     }
@@ -32,12 +31,6 @@ public final class ClickGui extends Screen {
         this.modules = modules;
     }
 
-    private static String categoryOf(Module m) {
-        if (m instanceof Esp) return "Visuals";
-        if (m instanceof Macros) return "Macros";
-        if (m instanceof SwordAutopilot) return "Autopilot";
-        return "Combat";
-    }
 
     private int left() { return (width - panelWidth()) / 2; }
     private int top() { return (height - panelHeight()) / 2; }
@@ -68,8 +61,8 @@ public final class ClickGui extends Screen {
             }).bounds(left() + 10, y, 92, 24).build());
             y += 24;
         }
-        y = top() + 30 - scrollOffset;
-        if (category.equals("Configure")) {
+        y = top() + 88 - scrollOffset;
+        if (category.equals("Bot Lab")) {
             SwordAutopilot auto = autopilot();
             if (auto != null) {
                 addRenderableWidget(Button.builder(Component.literal("Train best model (400 episodes)"), b -> {
@@ -83,100 +76,16 @@ public final class ClickGui extends Screen {
                     rebuildWidgets();
                 }).bounds(left() + 122, y, contentWidth(230), 20).build());
                 y += 25;
-                addRenderableWidget(Button.builder(Component.literal("Mode: " + auto.aiSettings.profile.label), b -> {
-                    AiProfile[] all = AiProfile.values();
-                    auto.selectProfile(all[(auto.aiSettings.profile.ordinal() + 1) % all.length]);
-                    rebuildWidgets();
-                }).bounds(left() + 122, y, contentWidth(210), 20).build());
-                y += 25;
-                addRenderableWidget(Button.builder(Component.literal("Personality: " + auto.aiSettings.personality), b -> {
-                    AiSettings.Personality[] all = AiSettings.Personality.values();
-                    auto.selectPersonality(all[(auto.aiSettings.personality.ordinal() + 1) % all.length]);
-                    rebuildWidgets();
-                }).bounds(left() + 122, y, 210, 20).build());
-                y += 25;
-                addRenderableWidget(Button.builder(Component.literal("Telemetry: " + (auto.aiSettings.trainingTelemetry ? "ON" : "OFF")), b -> {
-                    auto.aiSettings.trainingTelemetry = !auto.aiSettings.trainingTelemetry;
-                    auto.aiSettings.save();
-                    rebuildWidgets();
-                }).bounds(left() + 122, y, 210, 20).build());
-                y += 25;
-                addRenderableWidget(Button.builder(Component.literal("Reaction: " + String.format("%.1fx", auto.aiSettings.reactionScale)), b -> {
-                    auto.aiSettings.reactionScale = auto.aiSettings.reactionScale >= 1.5 ? 0.5 : auto.aiSettings.reactionScale + 0.25;
-                    auto.aiSettings.save();
-                    rebuildWidgets();
-                }).bounds(left() + 122, y, 210, 20).build());
-                y += 25;
-                addRenderableWidget(Button.builder(Component.literal("Adaptive learning: " + (auto.aiSettings.adaptiveLearning ? "ON" : "OFF")), b -> {
-                    auto.aiSettings.adaptiveLearning = !auto.aiSettings.adaptiveLearning;
-                    auto.aiSettings.save();
-                    rebuildWidgets();
-                }).bounds(left() + 122, y, 210, 20).build());
-                y += 25;
-                addRenderableWidget(Button.builder(Component.literal("Arena edge safety: " + (auto.aiSettings.edgeSafety ? "ON" : "OFF")), b -> {
-                    auto.aiSettings.edgeSafety = !auto.aiSettings.edgeSafety;
-                    auto.aiSettings.save();
-                    rebuildWidgets();
-                }).bounds(left() + 122, y, 210, 20).build());
-                y += 25;
-                addRenderableWidget(Button.builder(Component.literal("Aim lead: " + String.format("%.1f ticks", auto.aiSettings.aimLeadTicks)), b -> {
-                    auto.aiSettings.aimLeadTicks = auto.aiSettings.aimLeadTicks >= 5.0 ? 0.0 : auto.aiSettings.aimLeadTicks + 1.0;
-                    auto.aiSettings.save();
-                    rebuildWidgets();
-                }).bounds(left() + 122, y, 210, 20).build());
+
             }
         }
-        if (category.equals("Dev")) {
+        if (category.equals("Training")) {
             addRenderableWidget(Button.builder(Component.literal("Training display: " + (showAllTrainingBots ? "ALL 400" : "BEST ONLY")), b -> {
                 showAllTrainingBots = !showAllTrainingBots;
                 rebuildWidgets();
             }).bounds(left() + 122, y, contentWidth(220), 20).build());
         }
-        for (Module module : modules) {
-            if (category.equals("Autopilot") && module instanceof SwordAutopilot auto) {
-                addRenderableWidget(Button.builder(Component.literal("Style: " + auto.style), b -> {
-                    var all = SwordAutopilot.Style.values();
-                    auto.style = all[(auto.style.ordinal() + 1) % all.length];
-                    b.setMessage(Component.literal("Style: " + auto.style));
-                }).bounds(left() + 122, top() + 100 - scrollOffset, contentWidth(140), 20).build());
-            }
-            if (!categoryOf(module).equals(category)) continue;
-            addRenderableWidget(Button.builder(label(module), b -> {
-                module.setEnabled(!module.enabled());
-                b.setMessage(label(module));
-            }).bounds(left() + 122, y, contentWidth(140), 20).build());
-            y += 24;
-            if (module instanceof SwordAutopilot auto) {
-                addRenderableWidget(Button.builder(Component.literal("Weapon: " + auto.weapon), b -> {
-                    var all = SwordAutopilot.Weapon.values();
-                    auto.weapon = all[(auto.weapon.ordinal() + 1) % all.length];
-                    b.setMessage(Component.literal("Weapon: " + auto.weapon));
-                }).bounds(left() + 122, y, 140, 20).build());
-                y += 24;
-                if (auto.weapon == SwordAutopilot.Weapon.MACE) {
-                    addRenderableWidget(Button.builder(Component.literal("Mace technique: " + auto.aiSettings.maceTechnique), b -> {
-                        var all = AiSettings.MaceTechnique.values();
-                        auto.aiSettings.maceTechnique = all[(auto.aiSettings.maceTechnique.ordinal() + 1) % all.length];
-                        auto.aiSettings.save();
-                        b.setMessage(Component.literal("Mace technique: " + auto.aiSettings.maceTechnique));
-                    }).bounds(left() + 122, y, contentWidth(190), 20).build());
-                    y += 24;
-                } else if (auto.weapon == SwordAutopilot.Weapon.SPEAR) {
-                    addRenderableWidget(Button.builder(Component.literal("Spear technique: " + auto.aiSettings.spearTechnique), b -> {
-                        var all = AiSettings.SpearTechnique.values();
-                        auto.aiSettings.spearTechnique = all[(auto.aiSettings.spearTechnique.ordinal() + 1) % all.length];
-                        auto.aiSettings.save();
-                        b.setMessage(Component.literal("Spear technique: " + auto.aiSettings.spearTechnique));
-                    }).bounds(left() + 122, y, 190, 20).build());
-                    y += 24;
-                }
-                addRenderableWidget(Button.builder(Component.literal(skill(auto)), b -> {
-                    auto.ht1 = !auto.ht1;
-                    b.setMessage(Component.literal(skill(auto)));
-                }).bounds(left() + 122, y, 140, 20).build());
-                y += 24;
-            }
-        }
+
     }
 
     private SwordAutopilot autopilot() {
@@ -209,7 +118,21 @@ public final class ClickGui extends Screen {
         g.drawString(font, "CLIENT", x + 53, y + 11, 0xFFAAAAAA, false);
         g.drawString(font, "v0.2", x + w - 42, y + 11, 0xFF858585, false);
         g.drawString(font, category.toUpperCase(), x + 126, y + 48, 0xFFF2F2F2, false);
-        g.drawString(font, "MODULES  /  SETTINGS", x + 126, y + 62, 0xFF858585, false);
+        if (category.equals("Overview")) {
+            int enabledCount = 0;
+            for (Module module : modules) if (module.enabled()) enabledCount++;
+            g.drawString(font, "FR4ST CONTROL CENTRE", x + 126, y + 104, 0xFFFFFFFF, false);
+            g.drawString(font, "Bot-focused tools and offline model training", x + 126, y + 122, 0xFFAAAAAA, false);
+            g.drawString(font, "Session: " + (minecraft.player != null && minecraft.level != null ? "world loaded" : "menu / disconnected"), x + 126, y + 158, 0xFFCCCCCC, false);
+            g.drawString(font, "Registered components: " + modules.size(), x + 126, y + 178, 0xFFCCCCCC, false);
+            g.drawString(font, "Active components: " + enabledCount, x + 126, y + 194, 0xFFCCCCCC, false);
+            SwordAutopilot overviewAuto = autopilot();
+            if (overviewAuto != null) {
+                g.drawString(font, "Offline model: " + (overviewAuto.neuralPolicyTrained() ? "trained" : "not trained"), x + 126, y + 222, 0xFFCCCCCC, false);
+                g.drawString(font, "Training episodes: " + overviewAuto.neuralTrainingEpisodes(), x + 126, y + 238, 0xFFCCCCCC, false);
+            }
+        }
+        g.drawString(font, "MODULES  /  BOT TOOLS", x + 126, y + 62, 0xFF858585, false);
         g.enableScissor(x + 4, y + 36, x + w - 4, y + h - 5);
         // Suppress vanilla button labels while rendering widgets. Labels are drawn once
         // below using the custom minimalist style; drawing both creates a dark doubled glyph.
@@ -245,7 +168,7 @@ public final class ClickGui extends Screen {
         g.disableScissor();
         g.drawString(font, "SCROLL", x + w - 44, y + h - 14, 0xFF858585, false);
         SwordAutopilot auto = autopilot();
-        if (category.equals("Configure") && auto != null) {
+        if (category.equals("Bot Lab") && auto != null) {
             PerformanceTracker.Record r = auto.performance.get(auto.aiSettings.profile);
             int tx = x + 126;
             int maxTextWidth = Math.max(64, w - 144);
@@ -284,13 +207,13 @@ public final class ClickGui extends Screen {
             }
             g.disableScissor();
         }
-        if (category.equals("Dev")) {
+        if (category.equals("Training")) {
             int dx = x + 126;
             int dy = y + 108;
             int enabled = 0;
             for (Module module : modules) if (module.enabled()) enabled++;
             g.enableScissor(x + 120, y + 76, x + w - 8, y + h - 8);
-            g.drawString(font, "DEVELOPER DIAGNOSTICS", dx, dy, 0xFFFFFFFF, false);
+            g.drawString(font, "OFFLINE BOT TRAINING", dx, dy, 0xFFFFFFFF, false);
             g.drawString(font, "Client session: " + (minecraft.player != null && minecraft.level != null ? "world loaded" : "menu / disconnected"), dx, dy + 20, 0xFFCCCCCC, false);
             g.drawString(font, "Loaded modules: " + modules.size(), dx, dy + 36, 0xFFCCCCCC, false);
             g.drawString(font, "Enabled modules: " + enabled, dx, dy + 52, 0xFFCCCCCC, false);
@@ -300,7 +223,7 @@ public final class ClickGui extends Screen {
                 g.drawString(font, "Champion model: " + (devAuto.neuralPolicyTrained() ? "available" : "not trained"), dx, dy + 84, 0xFFCCCCCC, false);
                 g.drawString(font, font.plainSubstrByWidth("Last training run: " + devAuto.trainingSummary, Math.max(64, w - 144)), dx, dy + 100, 0xFFCCCCCC, false);
             }
-            g.drawString(font, "Diagnostics are read-only; no gameplay actions are run here.", dx, dy + 124, 0xFFAAAAAA, false);
+            g.drawString(font, "Synthetic scenarios only; no live-player actions are run here.", dx, dy + 124, 0xFFAAAAAA, false);
             {
                 String[] styles = {"PRESSURE", "ORBIT", "COUNTER", "ADAPTIVE", "MIXED"};
                 if (showAllTrainingBots) {
