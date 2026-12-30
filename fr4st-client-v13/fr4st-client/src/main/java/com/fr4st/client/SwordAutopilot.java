@@ -13,7 +13,6 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Monster;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -253,7 +252,9 @@ public final class SwordAutopilot extends Module {
     /** Run offline mirror-tournament learning only in a private, locally hosted world. */
     public String trainNeuralPolicy(int episodes) {
         Minecraft mc = Minecraft.getInstance();
-        // Deterministic local simulation only; no world entities, servers, or live players are accessed.
+        if (!authorised(mc) || mc.player == null || mc.level == null)
+            return "training blocked: private singleplayer world required";
+        // Deterministic offline simulation only; no world entities or network opponents are used.
         if (weapon != Weapon.SWORD)
             return "select the Sword Bot profile before training";
         SwordSelfPlayTrainer.Result result = neuralTrainer.train(neuralPolicy, episodes);
@@ -317,7 +318,9 @@ public final class SwordAutopilot extends Module {
                 || weapon == Weapon.ROCKET_MACE || weapon == Weapon.SPEED_MACE ? 64 : 24;
         for (var entity : mc.level.entitiesForRendering()) {
             if (!(entity instanceof LivingEntity living) || living == player) continue;
-            if (!(living.getType() == EntityType.ZOMBIE)) continue;
+            // Private, unpublished singleplayer worlds can contain local Carpet fake players,
+            // modded test mobs, and ragdoll implementations that extend LivingEntity.
+            // Non-living display/physics entities are intentionally not combat targets.
             if (!living.isAlive() || living.isSpectator() || living.isInvisible()) continue;
             if (living instanceof Player other && other.isCreative()) continue;
             if (!player.hasLineOfSight(living)) continue;
