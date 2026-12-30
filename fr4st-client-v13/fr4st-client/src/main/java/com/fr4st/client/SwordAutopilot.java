@@ -21,19 +21,12 @@ import java.util.Random;
 public final class SwordAutopilot extends Module {
     private final Config config;
     private final Advanced advanced;
-    private final SwordNeuralPolicy neuralPolicy = SwordNeuralPolicy.load();
-    private final SwordSelfPlayTrainer neuralTrainer = new SwordSelfPlayTrainer();
-    private SwordSelfPlayTrainer.Session trainingSession;
-    private boolean continuousTraining;
-    private int completedTrainingBatches;
-    private int totalChallengerWins;
 
     private final Random random = new Random();
     private LivingEntity target;
     private int reaction, strafeTicks, strafeDir = 1;
     private double errorYaw, errorPitch;
     public String status = "idle";
-    public String trainingSummary = "Not run yet";
     public enum Weapon { SWORD, MACE, SPEAR, AXE, BOXING, SUMO, UHC, MIXED, CRYSTAL, ANCHOR, RANGED, ELYTRA, SPEAR_ELYTRA, ROCKET_MACE, SPEED_MACE }
     public Weapon weapon = Weapon.SWORD;
     private int windCooldown, tapTicks;
@@ -45,6 +38,9 @@ public final class SwordAutopilot extends Module {
     public final PerformanceTracker performance = new PerformanceTracker();
     private float lastHealth, lastTargetHealth;
     private int opponentRecovery;
+    public int sessionKills, sessionDeaths;
+
+    public Config config() { return config; }
 
     public SwordAutopilot(Config config) {
         super("Autopilot");
@@ -65,8 +61,9 @@ public final class SwordAutopilot extends Module {
     public void tick(Minecraft mc) {
         LocalPlayer player = mc.player;
         if (player != null && !player.isAlive() && target != null) {
+            sessionDeaths++;
             stats.result(aiSettings.profile.name(), false);
-            if (aiSettings.trainingTelemetry) performance.result(aiSettings.profile, false);
+            if (aiSettings.telemetry) performance.result(aiSettings.profile, false);
         }
         if (player == null || mc.level == null || !authorised(mc) || !player.isAlive()) {
             setEnabled(false);
@@ -80,15 +77,16 @@ public final class SwordAutopilot extends Module {
             double dealt = Math.max(0, lastTargetHealth - target.getHealth());
             double taken = Math.max(0, lastHealth - player.getHealth());
             record.taken += taken;
-            if (aiSettings.trainingTelemetry) {
+            if (aiSettings.telemetry) {
                 performance.sample(aiSettings.profile,
                         player.getLookAngle().dot(target.getBoundingBox().getCenter().subtract(player.getEyePosition()).normalize()) > 0.985,
                         Math.abs(player.distanceTo(target) - aiSettings.profile.preferredRange) <= 1.25,
                         dealt, taken);
             }
             if (target.isDeadOrDying()) {
+                sessionKills++;
                 stats.result(aiSettings.profile.name(), true);
-                if (aiSettings.trainingTelemetry) performance.result(aiSettings.profile, true);
+                if (aiSettings.telemetry) performance.result(aiSettings.profile, true);
                 target = null;
             }
         }
@@ -97,7 +95,7 @@ public final class SwordAutopilot extends Module {
         if (next != null) lastTargetHealth = next.getHealth();
         if (next != target) {
             target = next;
-            if (target != null && aiSettings.trainingTelemetry) performance.engagement(aiSettings.profile);
+            if (target != null && aiSettings.telemetry) performance.engagement(aiSettings.profile);
             reaction = reactionDelay();
             if (target != null) lastTargetHealth = target.getHealth();
         }
@@ -208,29 +206,6 @@ public final class SwordAutopilot extends Module {
         mc.options.keyJump.setDown(player.horizontalCollision || player.isInWater());
         status = retreat ? "retreating" : "fighting " + target.getName().getString();
 
-        if (aiSettings.neuralSword && neuralPolicy.isTrained()) {
-            int action = neuralPolicy.choose(neuralFeatures(player, target, distance));
-            Vec3 forward = new Vec3(-Math.sin(Math.toRadians(player.getYRot())), 0,
-                    Math.cos(Math.toRadians(player.getYRot())));
-            Vec3 side = new Vec3(forward.z, 0, -forward.x);
-            mc.options.keyUp.setDown(action == SwordNeuralPolicy.APPROACH && safe(mc, player, forward));
-            mc.options.keyDown.setDown(action == SwordNeuralPolicy.RETREAT);
-            mc.options.keyLeft.setDown(action == SwordNeuralPolicy.STRAFE_LEFT && safe(mc, player, side));
-            mc.options.keyRight.setDown(action == SwordNeuralPolicy.STRAFE_RIGHT && safe(mc, player, side.scale(-1)));
-            mc.options.keySprint.setDown(action == SwordNeuralPolicy.APPROACH);
-            mc.options.keyJump.setDown(false);
-            if (action == SwordNeuralPolicy.ATTACK) attack(mc, player);
-            status = "neural " + switch (action) {
-                case SwordNeuralPolicy.APPROACH -> "approach";
-                case SwordNeuralPolicy.RETREAT -> "retreat";
-                case SwordNeuralPolicy.STRAFE_LEFT -> "strafe-left";
-                case SwordNeuralPolicy.STRAFE_RIGHT -> "strafe-right";
-                case SwordNeuralPolicy.ATTACK -> "attack";
-                default -> "hold";
-            } + " | episodes " + neuralPolicy.trainingEpisodes();
-            return;
-        }
-
         if (ht1 || aiSettings.personality == AiSettings.Personality.HT1_COMPETITIVE
                 || style == Style.HT1_COMBO || style == Style.HT1_COUNTER
                 || style == Style.HT1_PRESSURE || style == Style.HT1_ORBIT) {
@@ -239,79 +214,6 @@ public final class SwordAutopilot extends Module {
             attack(mc, player);
         }
     }
-
-    private double[] neuralFeatures(LocalPlayer player, LivingEntity enemy, double distance) {
-        Vec3 direction = enemy.getBoundingBox().getCenter().subtract(player.getEyePosition()).normalize();
-        double alignment = player.getLookAngle().dot(direction);
-        double closing = enemy.getDeltaMovement().dot(direction);
-        return new double[] {
-                Math.max(0, Math.min(1, distance / 8.0)),
-                Math.max(0, Math.min(1, alignment)),
-                player.getAttackStrengthScale(0),
-                Math.max(-1, Math.min(1, closing / 0.2)),
-                Math.max(0, Math.min(1, player.getHealth() / 20.0)),
-                Math.max(0, Math.min(1, enemy.getHealth() / Math.max(1.0f, enemy.getMaxHealth()))),
-                enemy.swinging ? 1.0 : 0.0,
-                player.onGround() ? 1.0 : 0.0
-        };
-    }
-
-    /** Toggle incremental, synthetic-only training in a private hosted world. */
-    public boolean toggleContinuousTraining() {
-        Minecraft mc = Minecraft.getInstance();
-        if (!authorised(mc) || mc.player == null || mc.level == null) {
-            trainingSummary = "blocked: private singleplayer world required";
-            return false;
-        }
-        if (weapon != Weapon.SWORD) {
-            trainingSummary = "select the Sword profile before training";
-            return false;
-        }
-        continuousTraining = !continuousTraining;
-        if (continuousTraining) {
-            trainingSession = neuralTrainer.begin(neuralPolicy);
-            status = "offline training";
-            trainingSummary = "starting batch 1 / 400";
-        } else {
-            trainingSession = null;
-            status = "offline training paused";
-            trainingSummary = "paused after " + neuralPolicy.trainingEpisodes() + " episodes";
-        }
-        return continuousTraining;
-    }
-
-    /** Called from the client tick; advances a small amount to keep the UI responsive. */
-    public void tickOfflineTraining() {
-        if (!continuousTraining || trainingSession == null) return;
-        Minecraft mc = Minecraft.getInstance();
-        if (!authorised(mc) || mc.player == null || mc.level == null) {
-            continuousTraining = false;
-            trainingSession = null;
-            trainingSummary = "stopped: private world is no longer active";
-            return;
-        }
-        trainingSession.step(4);
-        trainingSummary = "batch " + (completedTrainingBatches + 1) + " | "
-                + trainingSession.completed() + "/400 | challenger wins "
-                + trainingSession.challengerWins() + " | mean score "
-                + String.format(java.util.Locale.ROOT, "%.2f", trainingSession.meanReward());
-        if (trainingSession.isComplete()) {
-            completedTrainingBatches++;
-            totalChallengerWins += trainingSession.challengerWins();
-            trainingSummary = "completed " + completedTrainingBatches + " batches | "
-                    + totalChallengerWins + " challenger wins | last mean "
-                    + String.format(java.util.Locale.ROOT, "%.2f", trainingSession.meanReward());
-            if (continuousTraining) trainingSession = neuralTrainer.begin(neuralPolicy);
-        }
-    }
-
-    public boolean isContinuousTraining() { return continuousTraining; }
-    public int trainingBatchProgress() { return trainingSession == null ? 0 : trainingSession.completed(); }
-    public int trainingBatchWins() { return trainingSession == null ? 0 : trainingSession.challengerWins(); }
-    public double trainingBatchMeanScore() { return trainingSession == null ? 0 : trainingSession.meanReward(); }
-
-    public long neuralTrainingEpisodes() { return neuralPolicy.trainingEpisodes(); }
-    public boolean neuralPolicyTrained() { return neuralPolicy.isTrained(); }
 
     private int reactionDelay() {
         double scale = aiSettings.reactionScale;
