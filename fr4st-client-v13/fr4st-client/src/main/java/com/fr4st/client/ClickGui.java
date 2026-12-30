@@ -23,7 +23,7 @@ public final class ClickGui extends Screen {
     private int maxScroll() {
         return switch (category) {
             case "Configure" -> 400;
-            case "Dev" -> 1000;
+            case "Dev" -> 4800;
             case "Autopilot" -> 190;
             default -> 110;
         };
@@ -192,9 +192,9 @@ public final class ClickGui extends Screen {
         int x = left(), y = top() + slide, w = panelWidth(), h = panelHeight();
         g.fill(x - 5, y - 5, x + w + 5, y + h + 5, 0x70000000);
         g.fill(x, y, x + w, y + h, 0xD90A0A0A);
-        g.fill(x, y, x + w, y + 3, 0xE8FFFFFF);
+        g.fill(x, y, x + w, y + 2, 0x667F8A96);
         g.fill(x, y + 24, x + w, y + 25, 0x66888888);
-        g.fill(x + 1, y + 25, x + 88, y + h - 1, 0xC9101010);
+        g.fill(x + 1, y + 25, x + 88, y + h - 1, 0xC90D0D0D);
         g.fill(x + 88, y + 25, x + 89, y + h - 1, 0x66888888);
         g.drawString(font, "FR4ST", x + 12, y + 8, 0xFFFFFFFF, false);
         g.drawString(font, "CLIENT", x + 51, y + 8, 0xFFAAAAAA, false);
