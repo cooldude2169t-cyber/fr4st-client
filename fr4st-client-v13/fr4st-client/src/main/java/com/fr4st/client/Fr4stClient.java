@@ -54,6 +54,7 @@ public final class Fr4stClient implements ClientModInitializer {
                 if (!allowed) module.setEnabled(false);
                 else if (module.enabled() && !(module instanceof Macros && autopilot.enabled())) module.tick(mc);
             }
+            autopilot.tickOfflineTraining();
         });
 
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("fr4st", "modules"), (graphics, delta) -> {
@@ -73,12 +74,11 @@ public final class Fr4stClient implements ClientModInitializer {
             }
             while (stop.consumeClick()) autopilot.setEnabled(false);
             while (trainSword.consumeClick()) {
-                if (SwordAutopilot.authorised(mc) && mc.player != null && mc.level != null) {
+                boolean running = autopilot.toggleContinuousTraining();
+                if (mc.player != null) {
                     mc.player.displayClientMessage(Component.literal(
-                            "Fr4st: " + autopilot.trainNeuralPolicy(350)), true);
-                } else if (mc.player != null) {
-                    mc.player.displayClientMessage(Component.literal(
-                            "Fr4st: neural training requires a private world you host"), true);
+                            "Fr4st: " + autopilot.trainingSummary
+                                    + (running ? " | press N to stop" : "")), true);
                 }
             }
             if (autopilot.enabled()) autopilot.tick(mc);
