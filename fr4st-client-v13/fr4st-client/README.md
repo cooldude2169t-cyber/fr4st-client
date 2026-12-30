@@ -4,7 +4,7 @@ JDK 21. Build with Gradle 9.2+: `gradle build`; run the development client with 
 
 ## Autopilot
 
-- 20 selectable ruleset profiles, each with a weapon controller and preferred engagement range.
+- 22 selectable practice profiles, including All-round PvP, Sword, Axe, Axe + Shield, Crystal, Anchor, Mace, Spear, Elytra, BedWars, SkyWars, UHC, Boxing, Sumo, Bridge, Combo, KitPvP, SMP Combat and custom-kit duels.
 - Seven selectable personalities, including an adaptive profile.
 - Moving-target prediction with a configurable, clamped lead-time setting.
 - HT1-style practice simulation: continuous lateral movement, occasional direction changes, tighter movement decisions and timed sprint-reset/jump-critical practice. This is a configurable style approximation, not a verified reproduction of any specific player's gameplay or a claim of HT1 skill.
@@ -15,13 +15,17 @@ JDK 21. Build with Gradle 9.2+: `gradle build`; run the development client with 
 - ClickGUI controls for profile, personality, telemetry, adaptive learning, edge safety, reaction scale and aim lead.
 - HT1 Performance tab reports observed metrics and measured weakness hints; it does not claim a rank.
 
+## Mode coverage and limitations
+
+The All-round profile uses the existing mixed-weapon selection policy; Axe + Shield selects the axe handler, which can use an offhand shield between swings. The specialist profiles provide starting combat policies, not a complete implementation or mastery guarantee for each game.
+
+BedWars, SkyWars and Bridge objective/economy/build logic is not implemented. The client has no server-side ruleset detection or objective APIs. Crystal, anchor, elytra, spear, mace and other specialist handlers remain client-side heuristics and need controlled in-game validation. Use the mode profile as a practice starting point and train the mode-specific objectives separately.
+
 ## Important boundaries
 
 The autopilot is intentionally restricted to singleplayer-hosted worlds. It does not automate public multiplayer servers, bypass server protections, or provide anti-cheat evasion.
 
 HT1 is a target, not a verified rank. Ratings remain `N/A` until observations exist; no synthetic results are inserted.
-
-Profiles are starting policies, not proof of complete gamemode support. This client does not have server-side ruleset detection or objective APIs. BedWars, SkyWars, Bridge, KitPvP, SMP and custom-kit objective/economy/build logic is not implemented merely by selecting a profile. Objective completion is explicitly unmeasured. Crystal, anchor, elytra, spear, mace and other specialist handlers remain client-side heuristics and need controlled in-game validation.
 
 ## Controls and data
 
