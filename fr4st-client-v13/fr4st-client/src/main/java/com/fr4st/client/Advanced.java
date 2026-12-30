@@ -21,20 +21,24 @@ final class Advanced {
     private final Config config;
     private int cooldown;
     private boolean fast;
+    private boolean diving;
+    private boolean extending;
+    private boolean diveBoosted;
+    private SwordAutopilot.Weapon lastMode;
 
     Advanced(Config config) { this.config = config; }
 
     String run(Minecraft mc, LocalPlayer player, LivingEntity target, SwordAutopilot.Weapon mode) {
         if (!SwordAutopilot.authorised(mc) || player == null || target == null) return "singleplayer only";
         if (cooldown > 0) cooldown--;
+        if (mode != lastMode) { diving = false; extending = false; diveBoosted = false; lastMode = mode; }
         fast = mode == SwordAutopilot.Weapon.SPEED_MACE;
         return switch (mode) {
             case CRYSTAL -> crystal(mc, player, target);
             case ANCHOR -> anchor(mc, player, target);
             case RANGED -> ranged(mc, player, target);
             case SPEAR_ELYTRA -> spearElytra(mc, player, target);
-            case ROCKET_MACE -> rocketMace(mc, player, target);
-            case SPEED_MACE -> speedMace(mc, player, target);
+            case ROCKET_MACE, SPEED_MACE -> maceDive(mc, player, target);
             default -> elytra(mc, player, target);
         };
     }
@@ -145,17 +149,17 @@ final class Advanced {
         return "flying";
     }
 
-    /** Glides at the target with the spear lowered, boosting when slow. */
+    /** Glides toward the target, then climbs ahead to establish a safe spear pass. */
     private String spearElytra(Minecraft mc, LocalPlayer player, LivingEntity target) {
         if (!player.isFallFlying()) {
             mc.options.keyUse.setDown(false);
             return takeOff(mc, player, target);
         }
         double distance = player.distanceTo(target);
-        if (distance < 5) {
-            // Pull up and out to line up another pass.
+        if (distance < 5 || extending) {
             mc.options.keyUse.setDown(false);
-            look(player, player.position().add(player.getLookAngle().scale(10)).add(0, 12, 0));
+            extending = true;
+            if (climbAhead(player, target)) extending = false;
             return "pulling out";
         }
         look(player, target.getBoundingBox().getCenter());
@@ -169,75 +173,89 @@ final class Advanced {
         return "charging";
     }
 
-    /** Rocket Mace: deliberate firework-powered climbs before lining up a mace dive. */
-    private String rocketMace(Minecraft mc, LocalPlayer player, LivingEntity target) {
+    /** Shared rocket-mace state machine; SPEED_MACE uses a shorter cycle. */
+    private String maceDive(Minecraft mc, LocalPlayer player, LivingEntity target) {
         if (!player.getItemBySlot(EquipmentSlot.CHEST).is(Items.ELYTRA)) {
             if (!player.onGround()) return "need elytra equipped";
             if (select(player, Items.ELYTRA)) mc.gameMode.useItem(player, InteractionHand.MAIN_HAND);
             return "equipping elytra";
         }
         if (!player.isFallFlying()) return takeOff(mc, player, target);
+
         double distance = player.distanceTo(target);
         double height = player.getY() - target.getY();
-        look(player, target.getBoundingBox().getCenter().add(0, Math.max(5, distance * 0.35), 0));
-        if (height < 12 && distance > 5 && cooldown == 0 && player.getDeltaMovement().length() < 1.8) {
-            boost(mc, player);
-            return "rocket climbing";
+        if (diving && (distance < 3.5 || player.getDeltaMovement().y > 0.2)) {
+            diving = false;
+            extending = true;
+            diveBoosted = false;
         }
-        if (height >= 8 && distance < 18) {
-            look(player, target.getBoundingBox().getCenter());
-            if (height > 3 && player.getDeltaMovement().y < 0) {
-                if (!select(player, Items.MACE)) return "no mace in hotbar";
-                if (mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit && hit.getEntity() == target
-                        && player.getAttackStrengthScale(0) >= 0.5f) {
-                    mc.gameMode.attack(player, target);
-                    player.swing(InteractionHand.MAIN_HAND);
-                }
+        if (extending) {
+            if (climbAhead(player, target)) extending = false;
+            return "extending after dive";
+        }
+        if (!diving && height < config.diveHeight && distance > 4) {
+            look(player, target.getBoundingBox().getCenter().add(0, config.diveHeight, 0));
+            if (!diveBoosted && cooldown == 0 && player.getDeltaMovement().length() < (fast ? 1.4 : 1.8)) {
+                boost(mc, player);
+                diveBoosted = true;
+                return "climbing for dive";
             }
-            return "rocket mace dive";
+            if (height < config.diveHeight * 0.65 && distance > config.runUp * 0.5 && cooldown == 0) {
+                climbAhead(player, target);
+            }
+            return "lining up dive";
         }
-        if (cooldown == 0 && distance > 10 && player.getDeltaMovement().length() < 1.0) {
+        if (!diving && height >= config.diveHeight * 0.65 && distance <= config.runUp) {
+            diving = true;
+        }
+        if (diving) return dive(mc, player, target);
+        if (cooldown == 0 && distance > config.runUp && player.getDeltaMovement().length() < 1.0) {
             boost(mc, player);
             return "re-boosting";
         }
         select(player, Items.MACE);
-        return "lining up rocket dive";
+        look(player, target.getBoundingBox().getCenter().add(0, Math.max(3, config.diveHeight * 0.5), 0));
+        return "approaching dive lane";
     }
 
-    /** AdamRoro-inspired fast-cycle practice pattern; not a reproduction of a player's gameplay. */
-    private String speedMace(Minecraft mc, LocalPlayer player, LivingEntity target) {
-        if (!player.getItemBySlot(EquipmentSlot.CHEST).is(Items.ELYTRA)) {
-            if (!player.onGround()) return "need elytra equipped";
-            if (select(player, Items.ELYTRA)) mc.gameMode.useItem(player, InteractionHand.MAIN_HAND);
-            return "re-equipping";
+    /** Commits to a mace pass only while descending and aligned to the selected target. */
+    private String dive(Minecraft mc, LocalPlayer player, LivingEntity target) {
+        look(player, target.getBoundingBox().getCenter());
+        if (!select(player, Items.MACE)) return "no mace in hotbar";
+        if (player.getDeltaMovement().y < 0
+                && mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit
+                && hit.getEntity() == target && player.getAttackStrengthScale(0) >= 0.5f) {
+            mc.gameMode.attack(player, target);
+            player.swing(InteractionHand.MAIN_HAND);
+            cooldown = fast ? 5 : config.boostCooldown;
+            diving = false;
+            extending = true;
+            diveBoosted = false;
+            return "mace dive hit";
         }
-        if (!player.isFallFlying()) return takeOff(mc, player, target);
-        double distance = player.distanceTo(target);
-        double height = player.getY() - target.getY();
-        if (distance < 6 && height > 2 && player.getDeltaMovement().y < 0) {
-            look(player, target.getBoundingBox().getCenter());
-            if (!select(player, Items.MACE)) return "no mace in hotbar";
-            if (mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit && hit.getEntity() == target
-                    && player.getAttackStrengthScale(0) >= 0.5f) {
-                mc.gameMode.attack(player, target);
-                player.swing(InteractionHand.MAIN_HAND);
-                cooldown = 5;
-            }
-            return "speed mace pass";
+        if (distancePassed(player, target) || player.getY() < target.getY() + 1) {
+            diving = false;
+            extending = true;
+            diveBoosted = false;
+            return "dive passed";
         }
-        look(player, target.getBoundingBox().getCenter().add(0, distance > 8 ? 5 : 1, 0));
-        if (cooldown == 0 && distance > 7 && player.getDeltaMovement().length() < 1.25) {
-            boost(mc, player);
-            return "speed re-boost";
-        }
-        if (distance < 10 && height < 4) {
-            look(player, player.position().add(player.getLookAngle().scale(8)).add(0, 7, 0));
-            select(player, Items.MACE);
-            return "quick pull-up";
-        }
-        select(player, Items.MACE);
-        return "speed reposition";
+        return "diving";
     }
+
+    private boolean distancePassed(LocalPlayer player, LivingEntity target) {
+        Vec3 toTarget = target.getBoundingBox().getCenter().subtract(player.position());
+        return toTarget.length() < 2.5 && player.getDeltaMovement().dot(toTarget) < 0;
+    }
+
+    /** Pulls up and aims beyond the target to create room for the next approach. */
+    private boolean climbAhead(LocalPlayer player, LivingEntity target) {
+        Vec3 forward = target.position().subtract(player.position()).normalize();
+        Vec3 point = target.position().add(forward.scale(config.runUp)).add(0, config.diveHeight, 0);
+        look(player, point);
+        return player.getY() >= target.getY() + config.diveHeight * 0.8
+                && player.position().distanceTo(target.position()) >= config.runUp * 0.65;
+    }
+
     private static boolean isChestplate(ItemStack stack) {
         var equippable = stack.get(DataComponents.EQUIPPABLE);
         return equippable != null && equippable.slot() == EquipmentSlot.CHEST && !stack.is(Items.ELYTRA);
@@ -252,7 +270,7 @@ final class Advanced {
     private void boost(Minecraft mc, LocalPlayer player) {
         if (select(player, Items.FIREWORK_ROCKET)) {
             mc.gameMode.useItem(player, InteractionHand.MAIN_HAND);
-            cooldown = fast ? 10 : 25;
+            cooldown = fast ? Math.max(5, config.boostCooldown / 2) : config.boostCooldown;
         }
     }
 
