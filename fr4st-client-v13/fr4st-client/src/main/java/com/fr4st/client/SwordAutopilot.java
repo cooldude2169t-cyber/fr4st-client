@@ -398,7 +398,8 @@ public final class SwordAutopilot extends Module {
             case SMASH_CHAIN -> player.onGround() && distance < 4 && !targetAirborne;
             case HEIGHT_CONTROL -> player.onGround() && distance < 7;
             case COUNTER -> player.onGround() && distance < 4 && target.swinging;
-            case HT1 -> player.onGround() && distance < 6 && (!targetAirborne || target.swinging);
+            case HT1 -> player.onGround() && distance >= 3.2 && distance < 6
+                    && !targetAirborne && !target.swinging;
         };
         if (useWind && windCooldown == 0 && select(player, st -> st.is(Items.WIND_CHARGE))) {
             status = "mace launch: " + technique.name().toLowerCase();
@@ -413,7 +414,9 @@ public final class SwordAutopilot extends Module {
         if (!select(player, st -> st.is(Items.MACE))) { status = "no mace in hotbar"; return; }
         boolean countering = technique == AiSettings.MaceTechnique.COUNTER && target.swinging;
         boolean heightMode = technique == AiSettings.MaceTechnique.HEIGHT_CONTROL;
-        mc.options.keyUp.setDown(distance > (countering ? 3.2 : heightMode ? 2.2 : 1.8));
+        double approachRange = technique == AiSettings.MaceTechnique.HT1 ? 2.6
+                : countering ? 3.2 : heightMode ? 2.2 : 1.8;
+        mc.options.keyUp.setDown(distance > approachRange);
         mc.options.keyDown.setDown(countering && distance < 3.0);
         mc.options.keyLeft.setDown(strafeDir < 0);
         mc.options.keyRight.setDown(strafeDir > 0);
@@ -421,9 +424,10 @@ public final class SwordAutopilot extends Module {
         if (heightMode && player.onGround() && distance < 5 && player.getDeltaMovement().y <= 0)
             mc.options.keyJump.setDown(true);
         status = falling ? "mace smash window" : countering ? "mace counter spacing" : "mace positioning";
-        if (falling && player.getAttackStrengthScale(0) >= 0.9f) attack(mc, player);
-        else if (technique == AiSettings.MaceTechnique.HT1 && !player.onGround() && player.fallDistance > 0.8f
-                && player.getAttackStrengthScale(0) >= 0.95f) attack(mc, player);
+        if (falling && distance < 4.8 && player.getAttackStrengthScale(0) >= 0.9f) attack(mc, player);
+        else if (technique == AiSettings.MaceTechnique.HT1 && !player.onGround()
+                && player.getDeltaMovement().y < 0 && player.fallDistance > 0.8f
+                && distance < 4.8 && player.getAttackStrengthScale(0) >= 0.95f) attack(mc, player);
     }
     /** Spear techniques: charge pressure, reach management, air-drain practice and HT1 blend. */
     private void spear(Minecraft mc, LocalPlayer player, double distance) {
@@ -445,14 +449,14 @@ public final class SwordAutopilot extends Module {
             case CHARGE_PRESSURE -> distance > 5.0;
             case REACH_CONTROL -> distance > 4.2;
             case DISENGAGE -> distance > 5.5 || target.swinging && distance < 3.2;
-            case HT1 -> distance > 4.8 || targetAirborne && distance > 3.0;
+            case HT1 -> distance > 4.5 || targetAirborne && distance > 3.0;
         };
         boolean backOff = switch (technique) {
             case AIR_DRAIN -> !charge && distance < 2.7;
             case CHARGE_PRESSURE -> false;
             case REACH_CONTROL -> distance < 3.1;
             case DISENGAGE -> target.swinging && distance < 4.0;
-            case HT1 -> distance < 2.8 || target.swinging && distance < 3.5;
+            case HT1 -> distance < 2.8 || target.swinging && distance < 3.2;
         };
         mc.options.keyUse.setDown(charge);
         mc.options.keyUp.setDown(charge || distance > (reach ? 4.0 : 3.7));
@@ -463,8 +467,8 @@ public final class SwordAutopilot extends Module {
         status = charge ? (airDrain && targetAirborne ? "air-drain charge" : "spear charging")
                 : backOff ? "spear disengage" : reach ? "reach control" : "spear jab range";
         Vec3 toTarget = target.getBoundingBox().getCenter().subtract(player.getEyePosition()).normalize();
-        double minRange = reach ? 3.0 : 2.2;
-        double maxRange = reach ? 4.6 : 4.4;
+        double minRange = reach ? 3.0 : ht1Mode ? 2.8 : 2.2;
+        double maxRange = reach ? 4.6 : ht1Mode ? 4.8 : 4.4;
         if (!charge && !backOff && distance > minRange && distance < maxRange
                 && player.getLookAngle().dot(toTarget) > 0.98 && player.getAttackStrengthScale(0) >= 1) {
             KeyMapping.click(KeyBindingHelper.getBoundKeyOf(mc.options.keyAttack));
