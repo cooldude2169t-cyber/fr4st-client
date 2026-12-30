@@ -402,7 +402,9 @@ public final class SwordAutopilot extends Module {
             mc.options.keyUp.setDown(false);
             mc.options.keySprint.setDown(false);
         }
-        if (player.onGround() && distance < 3.2 && charge > 0.68f && charge < 0.9f) {
+        // A jump starts falling about 6 ticks later: take off so the fall lines up with a full charge.
+        float ticksToFull = (1.0f - charge) * player.getCurrentItemAttackStrengthDelay();
+        if (player.onGround() && distance < 3.2 && ticksToFull >= 4.0f && ticksToFull <= 7.0f) {
             mc.options.keyJump.setDown(true);
         }
         boolean falling = !player.onGround() && player.getDeltaMovement().y < 0;
