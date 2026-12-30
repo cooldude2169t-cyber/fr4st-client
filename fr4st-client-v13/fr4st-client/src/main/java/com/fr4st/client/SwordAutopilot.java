@@ -381,31 +381,49 @@ public final class SwordAutopilot extends Module {
         }
     }
 
-    /** Wind charge launch, then smash on the way down. Plain mace hits without charges. */
+    /** Mode-specific mace practice techniques; HT1 combines the available patterns. */
     private void mace(Minecraft mc, LocalPlayer player, double distance) {
         release(mc);
-        boolean grounded = player.onGround();
-        if (grounded && distance < 4 && windCooldown == 0
-                && select(player, st -> st.is(Items.WIND_CHARGE))) {
-            status = "launching";
+        var technique = aiSettings.maceTechnique;
+        boolean falling = !player.onGround() && player.getDeltaMovement().y < 0 && player.fallDistance > 1.2;
+        boolean targetAirborne = !target.onGround();
+        if (!select(player, st -> st.is(Items.MACE))) {
+            if (!select(player, st -> st.is(Items.WIND_CHARGE))) { status = "no mace or wind charge"; return; }
+        }
+        aim(player, target);
+        boolean useWind = switch (technique) {
+            case WIND_CHARGE -> player.onGround() && distance < 5;
+            case SMASH_CHAIN -> player.onGround() && distance < 4 && !targetAirborne;
+            case HEIGHT_CONTROL -> player.onGround() && distance < 7;
+            case COUNTER -> player.onGround() && distance < 4 && target.swinging;
+            case HT1 -> player.onGround() && distance < 6 && (!targetAirborne || target.swinging);
+        };
+        if (useWind && windCooldown == 0 && select(player, st -> st.is(Items.WIND_CHARGE))) {
+            status = "mace launch: " + technique.name().toLowerCase();
             player.setXRot(player.getXRot() + step(90 - player.getXRot()));
             if (player.getXRot() > 80) {
                 player.jumpFromGround();
                 mc.gameMode.useItem(player, InteractionHand.MAIN_HAND);
-                windCooldown = 50;
+                windCooldown = technique == AiSettings.MaceTechnique.HT1 ? 38 : 50;
             }
             return;
         }
         if (!select(player, st -> st.is(Items.MACE))) { status = "no mace in hotbar"; return; }
-        aim(player, target);
-        mc.options.keyUp.setDown(distance > 1.5);
-        mc.options.keySprint.setDown(true);
-        status = grounded ? "closing in" : "airborne";
-        boolean falling = player.fallDistance > 1.5;
-        if (falling || (grounded && windCooldown < 30)) attack(mc, player);
+        boolean countering = technique == AiSettings.MaceTechnique.COUNTER && target.swinging;
+        boolean heightMode = technique == AiSettings.MaceTechnique.HEIGHT_CONTROL;
+        mc.options.keyUp.setDown(distance > (countering ? 3.2 : heightMode ? 2.2 : 1.8));
+        mc.options.keyDown.setDown(countering && distance < 3.0);
+        mc.options.keyLeft.setDown(strafeDir < 0);
+        mc.options.keyRight.setDown(strafeDir > 0);
+        mc.options.keySprint.setDown(!countering);
+        if (heightMode && player.onGround() && distance < 5 && player.getDeltaMovement().y <= 0)
+            mc.options.keyJump.setDown(true);
+        status = falling ? "mace smash window" : countering ? "mace counter spacing" : "mace positioning";
+        if (falling && player.getAttackStrengthScale(0) >= 0.9f) attack(mc, player);
+        else if (technique == AiSettings.MaceTechnique.HT1 && !player.onGround() && player.fallDistance > 0.8f
+                && player.getAttackStrengthScale(0) >= 0.95f) attack(mc, player);
     }
-
-    /** Spear: charge from range, jab between 2 and 4.5 blocks, back off when closer. */
+    /** Spear techniques: charge pressure, reach management, air-drain practice and HT1 blend. */
     private void spear(Minecraft mc, LocalPlayer player, double distance) {
         if (!select(player, st -> st.is(ItemTags.SPEARS))) {
             release(mc);
@@ -413,21 +431,43 @@ public final class SwordAutopilot extends Module {
             return;
         }
         aim(player, target);
-        boolean charge = distance > 6 || (mc.options.keyUse.isDown() && distance > 3);
+        var technique = aiSettings.spearTechnique;
+        boolean airDrain = technique == AiSettings.SpearTechnique.AIR_DRAIN;
+        boolean pressure = technique == AiSettings.SpearTechnique.CHARGE_PRESSURE;
+        boolean reach = technique == AiSettings.SpearTechnique.REACH_CONTROL;
+        boolean disengage = technique == AiSettings.SpearTechnique.DISENGAGE;
+        boolean ht1Mode = technique == AiSettings.SpearTechnique.HT1;
+        boolean targetAirborne = !target.onGround();
+        boolean charge = switch (technique) {
+            case AIR_DRAIN -> distance > 4.5 || targetAirborne && distance > 2.8;
+            case CHARGE_PRESSURE -> distance > 5.0;
+            case REACH_CONTROL -> distance > 4.2;
+            case DISENGAGE -> distance > 5.5 || target.swinging && distance < 3.2;
+            case HT1 -> distance > 4.8 || targetAirborne && distance > 3.0;
+        };
+        boolean backOff = switch (technique) {
+            case AIR_DRAIN -> !charge && distance < 2.7;
+            case CHARGE_PRESSURE -> false;
+            case REACH_CONTROL -> distance < 3.1;
+            case DISENGAGE -> target.swinging && distance < 4.0;
+            case HT1 -> distance < 2.8 || target.swinging && distance < 3.5;
+        };
         mc.options.keyUse.setDown(charge);
-        mc.options.keyUp.setDown(charge || distance > 3.8);
-        mc.options.keyDown.setDown(!charge && distance < 2.8);
-        mc.options.keySprint.setDown(charge);
+        mc.options.keyUp.setDown(charge || distance > (reach ? 4.0 : 3.7));
+        mc.options.keyDown.setDown(backOff);
+        mc.options.keySprint.setDown(pressure || ht1Mode ? charge : charge && !disengage);
         mc.options.keyLeft.setDown(!charge && strafeDir < 0);
         mc.options.keyRight.setDown(!charge && strafeDir > 0);
-        status = charge ? "charging" : "jab range";
-        var toTarget = target.getBoundingBox().getCenter().subtract(player.getEyePosition()).normalize();
-        if (!charge && distance > 2.2 && distance < 4.4 && player.getLookAngle().dot(toTarget) > 0.98
-                && player.getAttackStrengthScale(0) >= 1) {
+        status = charge ? (airDrain && targetAirborne ? "air-drain charge" : "spear charging")
+                : backOff ? "spear disengage" : reach ? "reach control" : "spear jab range";
+        Vec3 toTarget = target.getBoundingBox().getCenter().subtract(player.getEyePosition()).normalize();
+        double minRange = reach ? 3.0 : 2.2;
+        double maxRange = reach ? 4.6 : 4.4;
+        if (!charge && !backOff && distance > minRange && distance < maxRange
+                && player.getLookAngle().dot(toTarget) > 0.98 && player.getAttackStrengthScale(0) >= 1) {
             KeyMapping.click(KeyBindingHelper.getBoundKeyOf(mc.options.keyAttack));
         }
     }
-
     private void aim(LocalPlayer player, LivingEntity entity) {
         double lead = Math.max(0.0, Math.min(aiSettings.aimLeadTicks, player.distanceTo(entity) / 8.0));
         Vec3 predicted = entity.position().add(entity.getDeltaMovement().scale(lead));
