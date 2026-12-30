@@ -23,6 +23,11 @@ public final class SwordAutopilot extends Module {
     private final Advanced advanced;
     private final SwordNeuralPolicy neuralPolicy = SwordNeuralPolicy.load();
     private final SwordSelfPlayTrainer neuralTrainer = new SwordSelfPlayTrainer();
+    private SwordSelfPlayTrainer.Session trainingSession;
+    private boolean continuousTraining;
+    private int completedTrainingBatches;
+    private int totalChallengerWins;
+
     private final Random random = new Random();
     private LivingEntity target;
     private int reaction, strafeTicks, strafeDir = 1;
@@ -249,20 +254,59 @@ public final class SwordAutopilot extends Module {
         };
     }
 
-    /** Run offline mirror-tournament learning only in a private, locally hosted world. */
-    public String trainNeuralPolicy(int episodes) {
+    /** Toggle incremental, synthetic-only training in a private hosted world. */
+    public boolean toggleContinuousTraining() {
         Minecraft mc = Minecraft.getInstance();
-        if (!authorised(mc) || mc.player == null || mc.level == null)
-            return "training blocked: private singleplayer world required";
-        // Deterministic offline simulation only; no world entities or network opponents are used.
-        if (weapon != Weapon.SWORD)
-            return "select the Sword Bot profile before training";
-        SwordSelfPlayTrainer.Result result = neuralTrainer.train(neuralPolicy, episodes);
-        status = "offline neural training complete";
-        trainingSummary = result.episodes() + " episodes | " + result.challengerWins()
-                + " challenger wins | mean score " + String.format(java.util.Locale.ROOT, "%.2f", result.meanReward());
-        return "offline training: " + trainingSummary;
+        if (!authorised(mc) || mc.player == null || mc.level == null) {
+            trainingSummary = "blocked: private singleplayer world required";
+            return false;
+        }
+        if (weapon != Weapon.SWORD) {
+            trainingSummary = "select the Sword profile before training";
+            return false;
+        }
+        continuousTraining = !continuousTraining;
+        if (continuousTraining) {
+            trainingSession = neuralTrainer.begin(neuralPolicy);
+            status = "offline training";
+            trainingSummary = "starting batch 1 / 400";
+        } else {
+            trainingSession = null;
+            status = "offline training paused";
+            trainingSummary = "paused after " + neuralPolicy.trainingEpisodes() + " episodes";
+        }
+        return continuousTraining;
     }
+
+    /** Called from the client tick; advances a small amount to keep the UI responsive. */
+    public void tickOfflineTraining() {
+        if (!continuousTraining || trainingSession == null) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (!authorised(mc) || mc.player == null || mc.level == null) {
+            continuousTraining = false;
+            trainingSession = null;
+            trainingSummary = "stopped: private world is no longer active";
+            return;
+        }
+        trainingSession.step(4);
+        trainingSummary = "batch " + (completedTrainingBatches + 1) + " | "
+                + trainingSession.completed() + "/400 | challenger wins "
+                + trainingSession.challengerWins() + " | mean score "
+                + String.format(java.util.Locale.ROOT, "%.2f", trainingSession.meanReward());
+        if (trainingSession.isComplete()) {
+            completedTrainingBatches++;
+            totalChallengerWins += trainingSession.challengerWins();
+            trainingSummary = "completed " + completedTrainingBatches + " batches | "
+                    + totalChallengerWins + " challenger wins | last mean "
+                    + String.format(java.util.Locale.ROOT, "%.2f", trainingSession.meanReward());
+            if (continuousTraining) trainingSession = neuralTrainer.begin(neuralPolicy);
+        }
+    }
+
+    public boolean isContinuousTraining() { return continuousTraining; }
+    public int trainingBatchProgress() { return trainingSession == null ? 0 : trainingSession.completed(); }
+    public int trainingBatchWins() { return trainingSession == null ? 0 : trainingSession.challengerWins(); }
+    public double trainingBatchMeanScore() { return trainingSession == null ? 0 : trainingSession.meanReward(); }
 
     public long neuralTrainingEpisodes() { return neuralPolicy.trainingEpisodes(); }
     public boolean neuralPolicyTrained() { return neuralPolicy.isTrained(); }
