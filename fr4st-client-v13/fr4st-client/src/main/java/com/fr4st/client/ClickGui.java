@@ -43,6 +43,21 @@ public final class ClickGui extends Screen {
     private int left() { return (width - panelWidth()) / 2; }
     private int top() { return (height - panelHeight()) / 2; }
 
+    private static void fillRoundedRect(GuiGraphics g, int x, int y, int w, int h, int radius, int color) {
+        int r = Math.max(0, Math.min(radius, Math.min(w, h) / 2));
+        for (int row = 0; row < h; row++) {
+            int inset = 0;
+            if (row < r) {
+                double dy = r - row - 0.5;
+                inset = r - (int) Math.floor(Math.sqrt(Math.max(0, r * r - dy * dy)));
+            } else if (row >= h - r) {
+                double dy = row - (h - r) + 0.5;
+                inset = r - (int) Math.floor(Math.sqrt(Math.max(0, r * r - dy * dy)));
+            }
+            g.fill(x + inset, y + row, x + w - inset, y + row + 1, color);
+        }
+    }
+
     @Override
     protected void init() {
         if (opened == 0) opened = System.currentTimeMillis();
@@ -185,8 +200,8 @@ public final class ClickGui extends Screen {
         int slide = Math.round((1 - t) * (1 - t) * 24);
         int x = left(), y = top() + slide, w = panelWidth(), h = panelHeight();
         g.fill(x - 5, y - 5, x + w + 5, y + h + 5, 0x70000000);
-        g.fill(x, y, x + w, y + h, 0xFF111111);
-        g.fill(x, y, x + w, y + 2, 0xFFFFFFFF);
+        fillRoundedRect(g, x, y, w, h, 9, 0xFF111111);
+        fillRoundedRect(g, x, y, w, 2, 8, 0xFFE8E8E8);
         g.fill(x, y + 26, x + w, y + 27, 0xFF292929);
         g.fill(x + 1, y + 27, x + 99, y + h - 1, 0xFF0B0B0B);
         g.fill(x + 99, y + 27, x + 100, y + h - 1, 0xFF292929);
@@ -215,9 +230,11 @@ public final class ClickGui extends Screen {
             boolean hovered = mouseX >= bx && mouseX < bx + bw && mouseY >= by && mouseY < by + bh;
             boolean nav = bx < x + 100;
             boolean selected = nav && button.getMessage().getString().equals(category);
+            // Paint over vanilla widget sprites so no Minecraft button texture remains.
+            fillRoundedRect(g, bx, by, bw, bh, 5, nav ? 0xFF0B0B0B : 0xFF111111);
             int fill = selected ? 0xFF303030 : hovered ? 0xFF202020 : 0x00000000;
-            if (fill != 0) g.fill(bx, by, bx + bw, by + bh, fill);
-            if (selected) g.fill(bx, by, bx + 2, by + bh, 0xFFFFFFFF);
+            if (fill != 0) fillRoundedRect(g, bx, by, bw, bh, 5, fill);
+            if (selected) fillRoundedRect(g, bx, by, 2, bh, 1, 0xFFFFFFFF);
             String text = originalMessages.getOrDefault(button, button.getMessage()).getString();
             int textColor = selected ? 0xFFFFFFFF : hovered ? 0xFFE8EDF3 : nav ? 0xFFAAAAAA : 0xFFE8E8E8;
             g.drawString(font, font.plainSubstrByWidth(text, Math.max(12, bw - 12)),
