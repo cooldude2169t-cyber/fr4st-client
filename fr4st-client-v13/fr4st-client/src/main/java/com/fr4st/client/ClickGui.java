@@ -227,14 +227,20 @@ public final class ClickGui extends Screen {
             g.drawString(font, font.plainSubstrByWidth(weakness, maxTextWidth), tx, ty + 84, 0xFFCCCCCC, false);
             g.drawString(font, "Objective completion is not measured by this client.", tx, ty + 96, 0xFFCCCCCC, false);
             g.drawString(font, "HT1 is a target, not a verified rank.", tx, ty + 108, 0xFFFFFFFF, false);
-            g.drawString(font, "Per-mode observed combat indices", tx, ty + 128, 0xFFFFFFFF, false);
+            g.drawString(font, "Offline synthetic training", tx, ty + 128, 0xFFFFFFFF, false);
+            g.drawString(font, "Model: " + (auto.neuralPolicyTrained() ? "trained" : "not trained")
+                    + " | episodes: " + auto.neuralTrainingEpisodes(), tx, ty + 140, 0xFFFFFFFF, false);
+            g.drawString(font, font.plainSubstrByWidth("Last run: " + auto.trainingSummary, maxTextWidth),
+                    tx, ty + 152, 0xFFCCCCCC, false);
+            g.drawString(font, "Profiles: pressure / orbit / counter / adaptive / mixed", tx, ty + 164, 0xFFCCCCCC, false);
+            g.drawString(font, "Per-mode observed combat indices", tx, ty + 180, 0xFFFFFFFF, false);
             AiProfile[] profiles = AiProfile.values();
             for (int i = 0; i < profiles.length; i++) {
                 AiProfile profile = profiles[i];
                 PerformanceTracker.Record modeRecord = auto.performance.get(profile);
                 String value = modeRecord.engagements == 0 ? "N/A" : modeRecord.observedCombatScore() + "%";
                 String line = profile.label + ": " + value;
-                g.drawString(font, font.plainSubstrByWidth(line, maxTextWidth), tx, ty + 142 + i * 12, 0xFFFFFFFF, false);
+                g.drawString(font, font.plainSubstrByWidth(line, maxTextWidth), tx, ty + 194 + i * 12, 0xFFFFFFFF, false);
             }
             g.disableScissor();
         }
