@@ -16,9 +16,9 @@ public final class ClickGui extends Screen {
     private boolean showTrainingGuide;
     private boolean showAllTrainingBots = false;
 
-    private int panelWidth() { return Math.max(200, Math.min(560, width - 16)); }
-    private int panelHeight() { return Math.min(370, Math.max(160, height - 16)); }
-    private int contentWidth(int preferred) { return Math.max(90, Math.min(preferred, panelWidth() - 112)); }
+    private int panelWidth() { return Math.max(240, Math.min(600, width - 24)); }
+    private int panelHeight() { return Math.min(400, Math.max(180, height - 24)); }
+    private int contentWidth(int preferred) { return Math.max(90, Math.min(preferred, panelWidth() - 130)); }
     private int maxScroll() {
         return switch (category) {
             case "Configure" -> 400;
@@ -46,15 +46,15 @@ public final class ClickGui extends Screen {
     @Override
     protected void init() {
         if (opened == 0) opened = System.currentTimeMillis();
-        int y = top() + 28;
+        int y = top() + 30;
         for (String name : CATEGORIES) {
             addRenderableWidget(Button.builder(Component.literal(name), b -> {
                 category = name;
                 rebuildWidgets();
-            }).bounds(left() + 8, y, 74, 20).build());
+            }).bounds(left() + 10, y, 82, 22).build());
             y += 24;
         }
-        y = top() + 28 - scrollOffset;
+        y = top() + 30 - scrollOffset;
         if (category.equals("Configure")) {
             SwordAutopilot auto = autopilot();
             if (auto != null) {
@@ -62,7 +62,7 @@ public final class ClickGui extends Screen {
                     String result = auto.trainNeuralPolicy(400);
                     auto.trainingSummary = result.replace("offline training: ", "");
                     rebuildWidgets();
-                }).bounds(left() + 100, y, contentWidth(230), 20).build());
+                }).bounds(left() + 110, y, contentWidth(230), 20).build());
                 y += 25;
                 addRenderableWidget(Button.builder(Component.literal("Training guide: " + (showTrainingGuide ? "SHOWN" : "HIDDEN")), b -> {
                     showTrainingGuide = !showTrainingGuide;
@@ -124,7 +124,7 @@ public final class ClickGui extends Screen {
                     var all = SwordAutopilot.Style.values();
                     auto.style = all[(auto.style.ordinal() + 1) % all.length];
                     b.setMessage(Component.literal("Style: " + auto.style));
-                }).bounds(left() + 94, top() + 100 - scrollOffset, contentWidth(140), 20).build());
+                }).bounds(left() + 108, top() + 100 - scrollOffset, contentWidth(140), 20).build());
             }
             if (!categoryOf(module).equals(category)) continue;
             addRenderableWidget(Button.builder(label(module), b -> {
@@ -185,15 +185,15 @@ public final class ClickGui extends Screen {
         int slide = Math.round((1 - t) * (1 - t) * 24);
         int x = left(), y = top() + slide, w = panelWidth(), h = panelHeight();
         g.fill(x - 5, y - 5, x + w + 5, y + h + 5, 0x70000000);
-        g.fill(x, y, x + w, y + h, 0xD90A0A0A);
-        g.fill(x, y, x + w, y + 2, 0x667F8A96);
-        g.fill(x, y + 24, x + w, y + 25, 0x66888888);
-        g.fill(x + 1, y + 25, x + 88, y + h - 1, 0xC90D0D0D);
-        g.fill(x + 88, y + 25, x + 89, y + h - 1, 0x66888888);
+        g.fill(x, y, x + w, y + h, 0xF0121418);
+        g.fill(x, y, x + w, y + 2, 0xFF829BB5);
+        g.fill(x, y + 26, x + w, y + 27, 0xFF282D35);
+        g.fill(x + 1, y + 27, x + 99, y + h - 1, 0xFF101216);
+        g.fill(x + 99, y + 27, x + 100, y + h - 1, 0xFF282D35);
         g.drawString(font, "FR4ST", x + 12, y + 8, 0xFFFFFFFF, false);
         g.drawString(font, "CLIENT", x + 51, y + 8, 0xFFAAAAAA, false);
-        g.drawString(font, category.toUpperCase(), x + 101, y + 8, 0xFFE2EDF7, false);
-        g.enableScissor(x + 3, y + 25, x + w - 3, y + h - 5);
+        g.drawString(font, category, x + 116, y + 9, 0xFFE2EDF7, false);
+        g.enableScissor(x + 3, y + 27, x + w - 3, y + h - 5);
         // Suppress vanilla button labels while rendering widgets. Labels are drawn once
         // below using the custom minimalist style; drawing both creates a dark doubled glyph.
         java.util.Map<Button, Component> originalMessages = new java.util.IdentityHashMap<>();
@@ -213,24 +213,24 @@ public final class ClickGui extends Screen {
             int bw = button.getWidth();
             int bh = button.getHeight();
             boolean hovered = mouseX >= bx && mouseX < bx + bw && mouseY >= by && mouseY < by + bh;
-            boolean nav = bx < x + 90;
+            boolean nav = bx < x + 100;
             boolean selected = nav && button.getMessage().getString().equals(category);
-            int fill = selected ? 0xFF252525 : hovered ? 0xFF202020 : nav ? 0x00000000 : 0x00000000;
+            int fill = selected ? 0xFF252B34 : hovered ? 0xFF20252C : 0x00000000;
             if (fill != 0) g.fill(bx, by, bx + bw, by + bh, fill);
-            if (selected) g.fill(bx, by, bx + 2, by + bh, 0xFFB8C4D0);
+            if (selected) g.fill(bx, by, bx + 2, by + bh, 0xFF91A9C4);
             String text = originalMessages.getOrDefault(button, button.getMessage()).getString();
-            int textColor = selected ? 0xFFFFFFFF : hovered ? 0xFFFFFFFF : nav ? 0xFF9A9A9A : 0xFFD0D0D0;
+            int textColor = selected ? 0xFFFFFFFF : hovered ? 0xFFE8EDF3 : nav ? 0xFF929BA7 : 0xFFD5DAE1;
             g.drawString(font, font.plainSubstrByWidth(text, Math.max(12, bw - 12)),
                     bx + 7, by + (bh - 8) / 2, textColor, false);
         }
         g.disableScissor();
-        g.drawString(font, "SCROLL", x + w - 44, y + h - 14, 0xFF999999, false);
+        g.drawString(font, "SCROLL", x + w - 44, y + h - 14, 0xFF747E8B, false);
         SwordAutopilot auto = autopilot();
         if (category.equals("Configure") && auto != null) {
             PerformanceTracker.Record r = auto.performance.get(auto.aiSettings.profile);
             int tx = x + 100;
             int maxTextWidth = Math.max(64, w - 116);
-            g.enableScissor(x + 94, y + 25, x + w - 4, y + h - 5);
+            g.enableScissor(x + 104, y + 27, x + w - 4, y + h - 5);
             int ty = y + 220 - scrollOffset;
             g.drawString(font, font.plainSubstrByWidth("Selected mode: " + auto.aiSettings.profile.label, maxTextWidth), tx, ty, 0xFFFFFFFF, false);
             g.drawString(font, font.plainSubstrByWidth("Observed combat index: " + (r.engagements == 0 ? "N/A" : r.observedCombatScore() + "/100"), maxTextWidth), tx, ty + 12, 0xFFFFFFFF, false);
