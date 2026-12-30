@@ -8,6 +8,7 @@ JDK 21. Build with Gradle 9.2+: `gradle build`; run the development client with 
 - Seven selectable personalities, including an adaptive profile.
 - Moving-target prediction with a configurable, clamped lead-time setting.
 - HT1-style practice simulation: continuous lateral movement, occasional direction changes, tighter movement decisions and timed sprint-reset/jump-critical practice. This is a configurable style approximation, not a verified reproduction of any specific player's gameplay or a claim of HT1 skill.
+- Four additional selectable HT1-inspired practice styles in the Autopilot style selector: Pressure (closer engagement), Orbit (more frequent lateral movement), Counter (reactive direction changes), and Combo (timing-focused engagement). These are configurable training patterns, not exact reproductions of a player or a guarantee of competitive skill.
 - Bounded adaptive positioning and reaction-delay adjustments based only on observed telemetry. Learning is disabled by the GUI toggle and can be tuned through `config/fr4st-ai.json`.
 - Optional arena-edge checks for profiles marked as arena-aware.
 - Persistent settings in `config/fr4st-ai.json`.
