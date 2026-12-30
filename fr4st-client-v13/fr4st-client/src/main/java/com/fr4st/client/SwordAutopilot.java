@@ -150,7 +150,11 @@ public final class SwordAutopilot extends Module {
         if (mode == Weapon.BOXING || mode == Weapon.SUMO) { fists(mc, player, distance, mode == Weapon.SUMO); return; }
         if (mode == Weapon.UHC && heal(mc, player)) return;
         mc.options.keyUse.setDown(false);
-        select(player, st -> st.is(ItemTags.SWORDS));
+        if (!select(player, st -> st.is(ItemTags.SWORDS))) {
+            release(mc);
+            status = "no sword in hotbar";
+            return;
+        }
         aim(player, target);
         double retreatAt = switch (aiSettings.personality) {
             case AGGRESSIVE -> 4;
@@ -315,15 +319,24 @@ public final class SwordAutopilot extends Module {
     /** Blocks with an offhand shield between swings; the axe disables a blocking target. */
     private void axe(Minecraft mc, LocalPlayer player, double distance) {
         release(mc);
-        if (!select(player, st -> st.is(ItemTags.AXES))) { status = "no axe in hotbar"; return; }
+        if (!select(player, st -> st.is(ItemTags.AXES))) {
+            status = "no axe in hotbar";
+            return;
+        }
         aim(player, target);
-        mc.options.keyUp.setDown(distance > 2.4);
-        mc.options.keyLeft.setDown(strafeDir < 0);
-        mc.options.keyRight.setDown(strafeDir > 0);
+        // Zombies do not use player shields: keep the axe profile focused on safe melee spacing.
+        boolean tooClose = distance < 2.0;
+        boolean approaching = distance > Math.min(2.8, config.attackRange);
+        mc.options.keyUp.setDown(approaching && !tooClose);
+        mc.options.keyDown.setDown(tooClose);
+        mc.options.keyLeft.setDown(distance < 5.0 && strafeDir < 0);
+        mc.options.keyRight.setDown(distance < 5.0 && strafeDir > 0);
+        mc.options.keySprint.setDown(approaching && !tooClose);
         boolean ready = player.getAttackStrengthScale(0) >= 0.95f;
-        mc.options.keyUse.setDown(!ready && distance < 4 && player.getOffhandItem().is(Items.SHIELD));
-        status = target.isBlocking() ? "breaking shield" : "axe";
-        if (ready && !player.isUsingItem()) attack(mc, player);
+        status = tooClose ? "repositioning" : "axe";
+        if (distance <= config.attackRange + 0.25 && ready && !player.isUsingItem()) {
+            attack(mc, player);
+        }
     }
 
     /** Empty hand, sprint reset after each hit. Sumo also refuses to walk off edges. */
@@ -376,6 +389,8 @@ public final class SwordAutopilot extends Module {
     }
 
     private void attack(Minecraft mc, LocalPlayer player) {
+        // Final defensive gate: no attack unless the local world is private and the target is a zombie.
+        if (!authorised(mc) || !(target instanceof Zombie) || !target.isAlive()) return;
         if (mc.hitResult instanceof EntityHitResult hit && hit.getEntity() == target
                 && player.getAttackStrengthScale(0) >= 0.95f) {
             mc.gameMode.attack(player, target);
