@@ -14,7 +14,6 @@ public final class ClickGui extends Screen {
     private long opened;
     private int scrollOffset;
     private boolean showTrainingGuide;
-    private boolean showTrainingBots = true;
     private boolean showAllTrainingBots = false;
 
     private int panelWidth() { return Math.max(200, Math.min(560, width - 16)); }
@@ -59,8 +58,8 @@ public final class ClickGui extends Screen {
         if (category.equals("Configure")) {
             SwordAutopilot auto = autopilot();
             if (auto != null) {
-                addRenderableWidget(Button.builder(Component.literal("Train best model (350 episodes)"), b -> {
-                    String result = auto.trainNeuralPolicy(350);
+                addRenderableWidget(Button.builder(Component.literal("Train best model (400 episodes)"), b -> {
+                    String result = auto.trainNeuralPolicy(400);
                     auto.trainingSummary = result.replace("offline training: ", "");
                     rebuildWidgets();
                 }).bounds(left() + 100, y, contentWidth(230), 20).build());
@@ -114,12 +113,7 @@ public final class ClickGui extends Screen {
             }
         }
         if (category.equals("Dev")) {
-            addRenderableWidget(Button.builder(Component.literal("Training previews: " + (showTrainingBots ? "ON" : "OFF")), b -> {
-                showTrainingBots = !showTrainingBots;
-                rebuildWidgets();
-            }).bounds(left() + 100, y, contentWidth(220), 20).build());
-            y += 25;
-            addRenderableWidget(Button.builder(Component.literal("Preview count: " + (showAllTrainingBots ? "ALL 400" : "ONE")), b -> {
+            addRenderableWidget(Button.builder(Component.literal("Training display: " + (showAllTrainingBots ? "ALL 400" : "BEST ONLY")), b -> {
                 showAllTrainingBots = !showAllTrainingBots;
                 rebuildWidgets();
             }).bounds(left() + 100, y, contentWidth(220), 20).build());
@@ -255,7 +249,7 @@ public final class ClickGui extends Screen {
             if (showTrainingGuide) {
                 g.drawString(font, "TRAINING GUIDE", tx, ty + 196, 0xFFFFFFFF, false);
                 g.drawString(font, "1. Select the Sword profile.", tx, ty + 208, 0xFFCCCCCC, false);
-                g.drawString(font, "2. Run 350 offline synthetic episodes per batch.", tx, ty + 220, 0xFFCCCCCC, false);
+                g.drawString(font, "2. Run 400 offline synthetic episodes per batch.", tx, ty + 220, 0xFFCCCCCC, false);
                 g.drawString(font, "3. The champion is kept when it scores best.", tx, ty + 232, 0xFFCCCCCC, false);
                 g.drawString(font, "4. Check episode count and last-run score above.", tx, ty + 244, 0xFFCCCCCC, false);
                 g.drawString(font, "Training uses synthetic sparring, not live entities.", tx, ty + 256, 0xFFCCCCCC, false);
@@ -279,23 +273,22 @@ public final class ClickGui extends Screen {
                 g.drawString(font, font.plainSubstrByWidth("Last training run: " + devAuto.trainingSummary, Math.max(64, w - 116)), dx, dy + 100, 0xFFCCCCCC, false);
             }
             g.drawString(font, "Diagnostics are read-only; no gameplay actions are run here.", dx, dy + 124, 0xFFAAAAAA, false);
-            if (showTrainingBots) {
-                int rowY = dy + 150 - (showAllTrainingBots ? scrollOffset % 12 : 0);
-                int firstRow = showAllTrainingBots ? scrollOffset / 12 : 0;
-                int count = showAllTrainingBots ? 400 : 1;
+            {
                 String[] styles = {"PRESSURE", "ORBIT", "COUNTER", "ADAPTIVE", "MIXED"};
-                g.drawString(font, "SYNTHETIC TRAINING SCENARIO PREVIEWS", dx, dy + 140, 0xFFE6E6E6, false);
-                for (int i = firstRow; i < count && rowY < y + h - 12; i++) {
-                    g.drawString(font, String.format("Preview %03d  /  %s", i + 1, styles[i % styles.length]),
-                            dx, rowY, 0xFFBDBDBD, false);
-                    rowY += 12;
+                if (showAllTrainingBots) {
+                    int rowY = dy + 150 - (scrollOffset % 12);
+                    int firstRow = scrollOffset / 12;
+                    g.drawString(font, "ALL 400 SYNTHETIC TRAINING SCENARIOS", dx, dy + 140, 0xFFE6E6E6, false);
+                    for (int i = firstRow; i < 400 && rowY < y + h - 12; i++) {
+                        g.drawString(font, String.format("Training slot %03d  /  %s", i + 1, styles[i % styles.length]),
+                                dx, rowY, 0xFFBDBDBD, false);
+                        rowY += 12;
+                    }
+                } else {
+                    g.drawString(font, "BEST CHAMPION MODEL", dx, dy + 150, 0xFFE6E6E6, false);
+                    g.drawString(font, "One champion is retained and saved after evaluation.", dx, dy + 166, 0xFFBDBDBD, false);
+                    g.drawString(font, "The other 399 training slots remain part of the batch.", dx, dy + 182, 0xFF999999, false);
                 }
-                if (!showAllTrainingBots) {
-                    g.drawString(font, "One preview shown. Toggle count to view all 400 scenarios.",
-                            dx, dy + 164, 0xFF999999, false);
-                }
-            } else {
-                g.drawString(font, "Training scenario previews are hidden.", dx, dy + 150, 0xFF999999, false);
             }
             g.disableScissor();
         }
