@@ -18,13 +18,13 @@ public final class Fr4stClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
-        SwordAutopilot autopilot = new SwordAutopilot(Config.load());
+        Config config = Config.load();
+        SwordAutopilot autopilot = new SwordAutopilot(config);
         KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("fr4st", "main"));
         KeyMapping toggle = key("key.fr4st.autopilot", GLFW.GLFW_KEY_K, category);
         KeyMapping stop = key("key.fr4st.stop", GLFW.GLFW_KEY_END, category);
         KeyMapping trainSword = key("key.fr4st.train_sword", GLFW.GLFW_KEY_N, category);
 
-        Config config = Config.load();
         var modules = java.util.List.of(
                 new Esp(config), new Combat.AutoTotem(), new Combat.AimAssist(config),
                 new Combat.AutoClicker(config), new Combat.TargetHud(), new Macros());
