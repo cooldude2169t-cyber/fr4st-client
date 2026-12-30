@@ -5,14 +5,22 @@ import net.fabricmc.loader.api.FabricLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** Persistent AI choices, separate from visual/client module configuration. */
+/** Persistent AI choices and bounded training controls. */
 public final class AiSettings {
     public enum Personality { AGGRESSIVE, DEFENSIVE, TACTICAL, ADAPTIVE, MECHANICAL, MIXED_SPECIALIST, HT1_COMPETITIVE }
     private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("fr4st-ai.json");
+
     public AiProfile profile = AiProfile.SWORD_PVP;
     public Personality personality = Personality.ADAPTIVE;
     public boolean trainingTelemetry = true;
+    public boolean adaptiveLearning = true;
+    public boolean edgeSafety = true;
+    /** Multiplier for the configured reaction delay; clamped to 0.5..2.0. */
     public double reactionScale = 1.0;
+    /** Maximum lead time used for moving-target aim prediction. */
+    public double aimLeadTicks = 3.0;
+    /** How strongly measured positioning performance may adjust preferred range. */
+    public double learningRate = 0.15;
 
     public static AiSettings load() {
         try {
@@ -22,7 +30,11 @@ public final class AiSettings {
                     if (value.profile == null) value.profile = AiProfile.SWORD_PVP;
                     if (value.personality == null) value.personality = Personality.ADAPTIVE;
                     if (!Double.isFinite(value.reactionScale)) value.reactionScale = 1.0;
-                    value.reactionScale = Math.max(0.5, Math.min(2.0, value.reactionScale));
+                    if (!Double.isFinite(value.aimLeadTicks)) value.aimLeadTicks = 3.0;
+                    if (!Double.isFinite(value.learningRate)) value.learningRate = 0.15;
+                    value.reactionScale = clamp(value.reactionScale, 0.5, 2.0);
+                    value.aimLeadTicks = clamp(value.aimLeadTicks, 0.0, 5.0);
+                    value.learningRate = clamp(value.learningRate, 0.0, 0.5);
                     return value;
                 }
             }
@@ -41,5 +53,9 @@ public final class AiSettings {
         } catch (Exception e) {
             Fr4stClient.LOG.warn("Could not save AI settings", e);
         }
+    }
+
+    private static double clamp(double value, double min, double max) {
+        return Math.max(min, Math.min(max, value));
     }
 }
