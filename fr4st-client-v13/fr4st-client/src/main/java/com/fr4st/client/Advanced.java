@@ -136,7 +136,7 @@ final class Advanced {
                 }
             }
             if (mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit && hit.getEntity() == target
-                    && player.getAttackStrengthScale(0) >= 0.5f) {
+                    && player.getAttackStrengthScale(0) >= 0.95f) {
                 mc.gameMode.attack(player, target);
                 player.swing(InteractionHand.MAIN_HAND);
             }
