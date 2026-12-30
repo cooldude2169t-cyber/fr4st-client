@@ -117,7 +117,7 @@ public final class ClickGui extends Screen {
         fillRoundedRect(g, x + 116, y + 42, w - 128, h - 54, 7, 0xFF151515);
         g.drawString(font, "FR4ST", x + 14, y + 11, 0xFFFFFFFF, false);
         g.drawString(font, "CLIENT", x + 53, y + 11, 0xFFAAAAAA, false);
-        g.drawString(font, "v0.2.3", x + w - 48, y + 11, 0xFF858585, false);
+        g.drawString(font, "v0.2.5", x + w - 48, y + 11, 0xFF858585, false);
         g.drawString(font, category.toUpperCase(), x + 126, y + 48, 0xFFF2F2F2, false);
         if (category.equals("Overview")) {
             int enabledCount = 0;
