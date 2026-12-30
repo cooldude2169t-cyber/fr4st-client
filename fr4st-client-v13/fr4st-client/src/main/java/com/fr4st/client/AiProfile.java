@@ -31,27 +31,6 @@ public enum AiProfile {
     public final double preferredRange;
     public final boolean arenaAwareness;
 
-    /** Local practice objective shown in the coaching panel; it does not control combat inputs. */
-    public String practiceFocus() {
-        return switch (this) {
-            case MACE_PVP, MACE_DUELS -> "Mace: review drop timing, safe recovery and hit confirmation.";
-            case SPEAR_PVP, SPEAR_DUELS -> "Spear: practise charge timing, spacing and controlled disengages.";
-            case SWORD_PVP, COMBO -> "Sword: review aim alignment, spacing and attack cooldown discipline.";
-            case AXE_PVP, AXE_SHIELD_PVP -> "Axe: practise shield-matchup awareness and deliberate spacing.";
-            case CRYSTAL_PVP -> "Crystal: practise safe arena awareness and review placement decisions.";
-            case ANCHOR_PVP -> "Anchor: review safe positioning and resource awareness in a local test world.";
-            case ROCKET_MACE_PVP -> "Rocket mace: review flight control, safe landing zones and recovery.";
-            case SPEED_MACE_PVP -> "Speed mace: review route consistency, landing control and recovery.";
-            case MIXED_WEAPON_PVP, ALL_ROUND_PVP, KIT_PVP, SMP_COMBAT, CUSTOM_KIT_DUELS ->
-                    "Mixed kit: review weapon selection, spacing and defensive decisions.";
-            case BEDWARS, BRIDGE -> "Objective mode: practise route planning, edge awareness and objective focus.";
-            case SKYWARS -> "SkyWars: practise safe movement, resource checks and positioning.";
-            case UHC -> "UHC: practise resource awareness, healing decisions and spacing.";
-            case BOXING -> "Boxing: review tracking, cooldown rhythm and controlled movement.";
-            case SUMO -> "Sumo: practise edge awareness, safe approaches and recovery.";
-        };
-    }
-
     AiProfile(String label, SwordAutopilot.Weapon weapon, double preferredRange, boolean arenaAwareness) {
         this.label = label;
         this.weapon = weapon;
