@@ -31,7 +31,7 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Train and evaluate zombie-only policy
+      - name: Train and evaluate synthetic sparring policy
         run: |
           python scripts/train_sword_policy.py \
             --generations 300 \
@@ -45,6 +45,6 @@ jobs:
           if git diff --cached --quiet; then
             echo "The trained policy did not change; no commit needed."
           else
-            git commit -m "Update trained zombie-only sword policy"
+            git commit -m "Update trained synthetic sparring sword policy"
             git push origin HEAD:main
           fi
