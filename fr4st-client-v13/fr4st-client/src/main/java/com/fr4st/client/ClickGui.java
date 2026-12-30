@@ -184,6 +184,7 @@ public final class ClickGui extends Screen {
             }
             g.drawString(font, "Objective completion is not measured by this client.", tx, ty + 104, 0xFFFFAA00);
             g.drawString(font, "HT1 is a target, not a verified rank.", tx, ty + 116, 0xFF7FDBFF);
+            g.drawString(font, "Practice focus: " + auto.aiSettings.profile.practiceFocus(), tx, ty + 128, 0xFFFFFFFF);
         }
         if (minecraft.player != null && !category.equals("HT1 Performance")) {
             InventoryScreen.renderEntityInInventoryFollowsMouse(g, x + 330, y + 24, x + 410, y + 170,
