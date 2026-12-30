@@ -122,7 +122,7 @@ public final class ClickGui extends Screen {
     }
 
     private static String skill(SwordAutopilot auto) {
-        return "Skill: " + (auto.ht1 ? "HT1 target profile" : "Standard");
+        return "Practice style: " + (auto.ht1 ? "HT1-style simulation" : "Standard");
     }
 
     private static Component label(Module m) {
