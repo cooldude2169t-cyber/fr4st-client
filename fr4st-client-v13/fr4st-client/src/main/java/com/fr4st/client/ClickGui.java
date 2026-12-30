@@ -8,7 +8,7 @@ import java.util.List;
 
 public final class ClickGui extends Screen {
     private static final String[] CATEGORIES = {"Overview", "Bot Lab", "Training", "Diagnostics"};
-    private static String category = "Combat";
+    private static String category = "Overview";
     private final List<Module> modules;
     private long opened;
     private int scrollOffset;
@@ -245,6 +245,17 @@ public final class ClickGui extends Screen {
         }
     }
 
+        if (category.equals("Diagnostics")) {
+            int enabledCount = 0;
+            for (Module module : modules) if (module.enabled()) enabledCount++;
+            g.enableScissor(x + 120, y + 76, x + w - 8, y + h - 8);
+            g.drawString(font, "CLIENT DIAGNOSTICS", x + 126, y + 108, 0xFFFFFFFF, false);
+            g.drawString(font, "Session: " + (minecraft.player != null && minecraft.level != null ? "world loaded" : "menu / disconnected"), x + 126, y + 132, 0xFFCCCCCC, false);
+            g.drawString(font, "Registered components: " + modules.size(), x + 126, y + 152, 0xFFCCCCCC, false);
+            g.drawString(font, "Active components: " + enabledCount, x + 126, y + 168, 0xFFCCCCCC, false);
+            g.drawString(font, "Diagnostics are read-only.", x + 126, y + 196, 0xFFAAAAAA, false);
+            g.disableScissor();
+        }
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         int next = Math.max(0, Math.min(maxScroll(), scrollOffset - (int) Math.signum(scrollY) * 24));
