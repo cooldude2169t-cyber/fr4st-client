@@ -189,8 +189,8 @@ public final class SwordAutopilot extends Module {
         mc.options.keyUp.setDown(!retreat && distance > hold);
         mc.options.keyDown.setDown(retreat || distance < hold - 0.8);
         boolean competitiveMovement = ht1 || aiSettings.personality == AiSettings.Personality.HT1_COMPETITIVE;
-        mc.options.keyLeft.setDown(distance < 5.5 && strafeDir < 0);
-        mc.options.keyRight.setDown(distance < 5.5 && strafeDir > 0);
+        mc.options.keyLeft.setDown(config.strafe && (distance < 5.5 && strafeDir < 0));
+        mc.options.keyRight.setDown(config.strafe && (distance < 5.5 && strafeDir > 0));
         if (competitiveMovement && distance > 3.4 && distance < 6.0) {
             mc.options.keyUp.setDown(!retreat && distance > hold - 0.25);
         }
@@ -199,8 +199,8 @@ public final class SwordAutopilot extends Module {
             Vec3 ahead = new Vec3(-Math.sin(yaw), 0, Math.cos(yaw));
             Vec3 side = new Vec3(ahead.z, 0, -ahead.x);
             if (mc.options.keyUp.isDown() && !safe(mc, player, ahead)) mc.options.keyUp.setDown(false);
-            if (mc.options.keyLeft.isDown() && !safe(mc, player, side)) mc.options.keyLeft.setDown(false);
-            if (mc.options.keyRight.isDown() && !safe(mc, player, side.scale(-1))) mc.options.keyRight.setDown(false);
+            if (mc.options.keyLeft.isDown() && !safe(mc, player, side)) mc.options.keyLeft.setDown(config.strafe && (false));
+            if (mc.options.keyRight.isDown() && !safe(mc, player, side.scale(-1))) mc.options.keyRight.setDown(config.strafe && (false));
         }
         mc.options.keySprint.setDown(!retreat);
         mc.options.keyJump.setDown(player.horizontalCollision || player.isInWater());
@@ -342,8 +342,8 @@ public final class SwordAutopilot extends Module {
         boolean approaching = distance > Math.min(2.8, config.attackRange);
         mc.options.keyUp.setDown(approaching && !tooClose);
         mc.options.keyDown.setDown(tooClose);
-        mc.options.keyLeft.setDown(distance < 5.0 && strafeDir < 0);
-        mc.options.keyRight.setDown(distance < 5.0 && strafeDir > 0);
+        mc.options.keyLeft.setDown(config.strafe && (distance < 5.0 && strafeDir < 0));
+        mc.options.keyRight.setDown(config.strafe && (distance < 5.0 && strafeDir > 0));
         mc.options.keySprint.setDown(approaching && !tooClose);
         status = tooClose ? "repositioning" : "axe";
         combo(mc, player, distance);
@@ -361,8 +361,8 @@ public final class SwordAutopilot extends Module {
         Vec3 side = new Vec3(ahead.z, 0, -ahead.x);
         mc.options.keyUp.setDown(forward && (!sumo || safe(mc, player, ahead)));
         mc.options.keySprint.setDown(forward);
-        mc.options.keyLeft.setDown(strafeDir < 0 && (!sumo || safe(mc, player, side)));
-        mc.options.keyRight.setDown(strafeDir > 0 && (!sumo || safe(mc, player, side.scale(-1))));
+        mc.options.keyLeft.setDown(config.strafe && (strafeDir < 0 && (!sumo || safe(mc, player, side))));
+        mc.options.keyRight.setDown(config.strafe && (strafeDir > 0 && (!sumo || safe(mc, player, side.scale(-1)))));
         status = sumo ? "sumo" : "boxing";
         if (mc.hitResult instanceof EntityHitResult hit && hit.getEntity() == target
                 && player.getAttackStrengthScale(0) >= 0.95f) {
@@ -443,8 +443,8 @@ public final class SwordAutopilot extends Module {
                 : countering ? 3.2 : heightMode ? 2.2 : 1.8;
         mc.options.keyUp.setDown(distance > approachRange);
         mc.options.keyDown.setDown(countering && distance < 3.0);
-        mc.options.keyLeft.setDown(strafeDir < 0);
-        mc.options.keyRight.setDown(strafeDir > 0);
+        mc.options.keyLeft.setDown(config.strafe && (strafeDir < 0));
+        mc.options.keyRight.setDown(config.strafe && (strafeDir > 0));
         mc.options.keySprint.setDown(!countering);
         if (heightMode && player.onGround() && distance < 5 && player.getDeltaMovement().y <= 0)
             mc.options.keyJump.setDown(true);
@@ -488,8 +488,8 @@ public final class SwordAutopilot extends Module {
         mc.options.keyUp.setDown(charge || distance > (reach ? 4.0 : 3.7));
         mc.options.keyDown.setDown(backOff);
         mc.options.keySprint.setDown(pressure || ht1Mode ? charge : charge && !disengage);
-        mc.options.keyLeft.setDown(!charge && strafeDir < 0);
-        mc.options.keyRight.setDown(!charge && strafeDir > 0);
+        mc.options.keyLeft.setDown(config.strafe && (!charge && strafeDir < 0));
+        mc.options.keyRight.setDown(config.strafe && (!charge && strafeDir > 0));
         status = charge ? (airDrain && targetAirborne ? "air-drain charge" : "spear charging")
                 : backOff ? "spear disengage" : reach ? "reach control" : "spear jab range";
         Vec3 toTarget = target.getBoundingBox().getCenter().subtract(player.getEyePosition()).normalize();
