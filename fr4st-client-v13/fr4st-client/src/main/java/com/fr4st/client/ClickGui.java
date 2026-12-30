@@ -285,8 +285,8 @@ public final class ClickGui extends Screen {
             g.disableScissor();
         }
         if (category.equals("Dev")) {
-            int dx = x + 110;
-            int dy = y + 62;
+            int dx = x + 126;
+            int dy = y + 108;
             int enabled = 0;
             for (Module module : modules) if (module.enabled()) enabled++;
             g.enableScissor(x + 120, y + 76, x + w - 8, y + h - 8);
@@ -298,7 +298,7 @@ public final class ClickGui extends Screen {
             if (devAuto != null) {
                 g.drawString(font, "Training episodes: " + devAuto.neuralTrainingEpisodes(), dx, dy + 68, 0xFFCCCCCC, false);
                 g.drawString(font, "Champion model: " + (devAuto.neuralPolicyTrained() ? "available" : "not trained"), dx, dy + 84, 0xFFCCCCCC, false);
-                g.drawString(font, font.plainSubstrByWidth("Last training run: " + devAuto.trainingSummary, Math.max(64, w - 116)), dx, dy + 100, 0xFFCCCCCC, false);
+                g.drawString(font, font.plainSubstrByWidth("Last training run: " + devAuto.trainingSummary, Math.max(64, w - 144)), dx, dy + 100, 0xFFCCCCCC, false);
             }
             g.drawString(font, "Diagnostics are read-only; no gameplay actions are run here.", dx, dy + 124, 0xFFAAAAAA, false);
             {
