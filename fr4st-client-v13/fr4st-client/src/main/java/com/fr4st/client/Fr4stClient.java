@@ -22,6 +22,7 @@ public final class Fr4stClient implements ClientModInitializer {
         KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("fr4st", "main"));
         KeyMapping toggle = key("key.fr4st.autopilot", GLFW.GLFW_KEY_K, category);
         KeyMapping stop = key("key.fr4st.stop", GLFW.GLFW_KEY_END, category);
+        KeyMapping trainSword = key("key.fr4st.train_sword", GLFW.GLFW_KEY_N, category);
 
         Config config = Config.load();
         var modules = java.util.List.of(
@@ -71,6 +72,15 @@ public final class Fr4stClient implements ClientModInitializer {
                 }
             }
             while (stop.consumeClick()) autopilot.setEnabled(false);
+            while (trainSword.consumeClick()) {
+                if (SwordAutopilot.authorised(mc) && mc.player != null && mc.level != null) {
+                    mc.player.displayClientMessage(Component.literal(
+                            "Fr4st: " + autopilot.trainNeuralPolicy(48)), true);
+                } else if (mc.player != null) {
+                    mc.player.displayClientMessage(Component.literal(
+                            "Fr4st: neural training requires a private world you host"), true);
+                }
+            }
             if (autopilot.enabled()) autopilot.tick(mc);
         });
 
