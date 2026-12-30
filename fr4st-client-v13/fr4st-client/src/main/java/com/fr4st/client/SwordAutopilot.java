@@ -22,6 +22,8 @@ import java.util.Random;
 public final class SwordAutopilot extends Module {
     private final Config config;
     private final Advanced advanced;
+    private final SwordNeuralPolicy neuralPolicy = SwordNeuralPolicy.load();
+    private final SwordSelfPlayTrainer neuralTrainer = new SwordSelfPlayTrainer();
     private final Random random = new Random();
     private LivingEntity target;
     private int reaction, strafeTicks, strafeDir = 1;
@@ -199,6 +201,29 @@ public final class SwordAutopilot extends Module {
         mc.options.keyJump.setDown(player.horizontalCollision || player.isInWater());
         status = retreat ? "retreating" : "fighting " + target.getName().getString();
 
+        if (neuralPolicy.isTrained()) {
+            int action = neuralPolicy.choose(neuralFeatures(player, target, distance));
+            Vec3 forward = new Vec3(-Math.sin(Math.toRadians(player.getYRot())), 0,
+                    Math.cos(Math.toRadians(player.getYRot())));
+            Vec3 side = new Vec3(forward.z, 0, -forward.x);
+            mc.options.keyUp.setDown(action == SwordNeuralPolicy.APPROACH && safe(mc, player, forward));
+            mc.options.keyDown.setDown(action == SwordNeuralPolicy.RETREAT);
+            mc.options.keyLeft.setDown(action == SwordNeuralPolicy.STRAFE_LEFT && safe(mc, player, side));
+            mc.options.keyRight.setDown(action == SwordNeuralPolicy.STRAFE_RIGHT && safe(mc, player, side.scale(-1)));
+            mc.options.keySprint.setDown(action == SwordNeuralPolicy.APPROACH);
+            mc.options.keyJump.setDown(false);
+            if (action == SwordNeuralPolicy.ATTACK) attack(mc, player);
+            status = "neural " + switch (action) {
+                case SwordNeuralPolicy.APPROACH -> "approach";
+                case SwordNeuralPolicy.RETREAT -> "retreat";
+                case SwordNeuralPolicy.STRAFE_LEFT -> "strafe-left";
+                case SwordNeuralPolicy.STRAFE_RIGHT -> "strafe-right";
+                case SwordNeuralPolicy.ATTACK -> "attack";
+                default -> "hold";
+            } + " | episodes " + neuralPolicy.trainingEpisodes();
+            return;
+        }
+
         if (ht1 || aiSettings.personality == AiSettings.Personality.HT1_COMPETITIVE
                 || style == Style.HT1_COMBO || style == Style.HT1_COUNTER
                 || style == Style.HT1_PRESSURE || style == Style.HT1_ORBIT) {
@@ -206,6 +231,35 @@ public final class SwordAutopilot extends Module {
         } else if (distance <= config.attackRange + 0.5) {
             attack(mc, player);
         }
+    }
+
+    private double[] neuralFeatures(LocalPlayer player, LivingEntity enemy, double distance) {
+        Vec3 direction = enemy.getBoundingBox().getCenter().subtract(player.getEyePosition()).normalize();
+        double alignment = player.getLookAngle().dot(direction);
+        double closing = enemy.getDeltaMovement().dot(direction);
+        return new double[] {
+                Math.max(0, Math.min(1, distance / 8.0)),
+                Math.max(0, Math.min(1, alignment)),
+                player.getAttackStrengthScale(0),
+                Math.max(-1, Math.min(1, closing / 0.2)),
+                Math.max(0, Math.min(1, player.getHealth() / 20.0)),
+                Math.max(0, Math.min(1, enemy.getHealth() / Math.max(1.0f, enemy.getMaxHealth()))),
+                enemy.swinging ? 1.0 : 0.0,
+                player.onGround() ? 1.0 : 0.0
+        };
+    }
+
+    /** Run offline mirror-tournament learning only in a private, locally hosted world. */
+    public String trainNeuralPolicy(int episodes) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!authorised(mc) || mc.player == null || mc.level == null)
+            return "training blocked: private singleplayer world required";
+        if (weapon != Weapon.SWORD)
+            return "select the Sword Bot profile before training";
+        SwordSelfPlayTrainer.Result result = neuralTrainer.train(neuralPolicy, episodes);
+        status = "neural training complete";
+        return "trained " + result.episodes() + " mirrored zombie scenarios; challenger wins "
+                + result.challengerWins() + "; mean reward " + String.format(java.util.Locale.ROOT, "%.2f", result.meanReward());
     }
 
     private int reactionDelay() {
