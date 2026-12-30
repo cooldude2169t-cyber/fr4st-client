@@ -13,6 +13,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -254,7 +255,7 @@ public final class SwordAutopilot extends Module {
                 || weapon == Weapon.ROCKET_MACE || weapon == Weapon.SPEED_MACE ? 64 : 24;
         for (var entity : mc.level.entitiesForRendering()) {
             if (!(entity instanceof LivingEntity living) || living == player) continue;
-            if (!(living instanceof Player || living instanceof Monster)) continue;
+            if (!(living instanceof Zombie)) continue;
             if (!living.isAlive() || living.isSpectator() || living.isInvisible()) continue;
             if (living instanceof Player other && other.isCreative()) continue;
             if (!player.hasLineOfSight(living)) continue;
