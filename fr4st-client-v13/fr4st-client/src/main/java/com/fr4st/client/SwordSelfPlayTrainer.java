@@ -13,7 +13,7 @@ public final class SwordSelfPlayTrainer {
     private enum OpponentStyle { PRESSURE, ORBIT, COUNTER, ADAPTIVE, MIXED }
 
     public Result train(SwordNeuralPolicy champion, int requestedEpisodes) {
-        int episodes = Math.max(300, Math.min(400, requestedEpisodes));
+        int episodes = 400;
         int challengerWins = 0;
         double totalReward = 0;
         Random seeds = new Random(0x5A17B07L);
