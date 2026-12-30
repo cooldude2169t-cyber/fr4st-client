@@ -164,15 +164,15 @@ public final class ClickGui extends Screen {
         float t = Math.min(1, (System.currentTimeMillis() - opened) / 180f);
         int slide = Math.round((1 - t) * (1 - t) * 24);
         int x = left(), y = top() + slide, w = panelWidth(), h = panelHeight();
-        g.fill(x - 5, y - 5, x + w + 5, y + h + 5, 0x70000000);
-        g.fill(x, y, x + w, y + h, 0xD90A0A0A);
-        g.fill(x, y, x + w, y + 3, 0xE8FFFFFF);
-        g.fill(x, y + 24, x + w, y + 25, 0x66888888);
-        g.fill(x + 1, y + 25, x + 88, y + h - 1, 0xC9101010);
-        g.fill(x + 88, y + 25, x + 89, y + h - 1, 0x66888888);
-        g.drawString(font, "FR4ST", x + 12, y + 8, 0xFFFFFFFF);
-        g.drawString(font, "CLIENT", x + 51, y + 8, 0xFFAAAAAA);
-        g.drawString(font, category.toUpperCase(), x + 101, y + 8, 0xFFE2EDF7);
+        g.fill(x - 5, y - 5, x + w + 5, y + h + 5, 0x70000000, false);
+        g.fill(x, y, x + w, y + h, 0xD90A0A0A, false);
+        g.fill(x, y, x + w, y + 3, 0xE8FFFFFF, false);
+        g.fill(x, y + 24, x + w, y + 25, 0x66888888, false);
+        g.fill(x + 1, y + 25, x + 88, y + h - 1, 0xC9101010, false);
+        g.fill(x + 88, y + 25, x + 89, y + h - 1, 0x66888888, false);
+        g.drawString(font, "FR4ST", x + 12, y + 8, 0xFFFFFFFF, false);
+        g.drawString(font, "CLIENT", x + 51, y + 8, 0xFFAAAAAA, false);
+        g.drawString(font, category.toUpperCase(), x + 101, y + 8, 0xFFE2EDF7, false);
         g.enableScissor(x + 3, y + 25, x + w - 3, y + h - 5);
         super.render(g, mouseX, mouseY, delta);
         // Repaint vanilla widgets with Fr4st's own flat, rounded-inspired visual language.
@@ -190,15 +190,15 @@ public final class ClickGui extends Screen {
             int edge = selected || hovered ? 0xE8FFFFFF : 0x66888888;
             g.fill(bx, by, bx + bw, by + bh, fill);
             g.fill(bx, by, bx + 2, by + bh, edge);
-            g.fill(bx, by, bx + bw, by + 1, 0x88777777);
-            g.fill(bx, by + bh - 1, bx + bw, by + bh, 0xAA050505);
+            g.fill(bx, by, bx + bw, by + 1, 0x88777777, false);
+            g.fill(bx, by + bh - 1, bx + bw, by + bh, 0xAA050505, false);
             String text = button.getMessage().getString();
             int textColor = selected ? 0xFFFFFFFF : hovered ? 0xFFFFFFFF : 0xFFE6E6E6;
             g.drawString(font, font.plainSubstrByWidth(text, Math.max(12, bw - 12)),
-                    bx + 7, by + (bh - 8) / 2, textColor);
+                    bx + 7, by + (bh - 8) / 2, textColor, false);
         }
         g.disableScissor();
-        g.drawString(font, "SCROLL", x + w - 44, y + h - 14, 0xFF999999);
+        g.drawString(font, "SCROLL", x + w - 44, y + h - 14, 0xFF999999, false);
         SwordAutopilot auto = autopilot();
         if (category.equals("HT1 Performance") && auto != null) {
             PerformanceTracker.Record r = auto.performance.get(auto.aiSettings.profile);
@@ -206,29 +206,29 @@ public final class ClickGui extends Screen {
             int maxTextWidth = Math.max(64, w - 116);
             g.enableScissor(x + 94, y + 25, x + w - 4, y + h - 5);
             int ty = y + 220 - scrollOffset;
-            g.drawString(font, font.plainSubstrByWidth("Selected mode: " + auto.aiSettings.profile.label, maxTextWidth), tx, ty, 0xFFFFFFFF);
-            g.drawString(font, font.plainSubstrByWidth("Observed combat index: " + (r.engagements == 0 ? "N/A" : r.observedCombatScore() + "/100"), maxTextWidth), tx, ty + 12, 0xFFFFFFFF);
-            g.drawString(font, font.plainSubstrByWidth("Aim: " + (r.aimSamples == 0 ? "N/A" : r.aimScore() + "%"), maxTextWidth), tx, ty + 24, 0xFFFFFFFF);
-            g.drawString(font, font.plainSubstrByWidth("Position: " + (r.spacingSamples == 0 ? "N/A" : r.positioningScore() + "%"), maxTextWidth), tx, ty + 36, 0xFFFFFFFF);
-            g.drawString(font, font.plainSubstrByWidth("Damage trade: " + (r.damageDealt + r.damageTaken == 0 ? "N/A" : r.damageTradeScore() + "%"), maxTextWidth), tx, ty + 48, 0xFFFFFFFF);
-            g.drawString(font, font.plainSubstrByWidth("Targets " + r.targetEliminations + " / deaths " + r.playerDeaths + " / engagements " + r.engagements, maxTextWidth), tx, ty + 60, 0xFFFFFFFF);
-            g.drawString(font, font.plainSubstrByWidth("Samples: aim " + r.aimSamples + " / position " + r.spacingSamples, maxTextWidth), tx, ty + 72, 0xFFFFFFFF);
+            g.drawString(font, font.plainSubstrByWidth("Selected mode: " + auto.aiSettings.profile.label, maxTextWidth), tx, ty, 0xFFFFFFFF, false);
+            g.drawString(font, font.plainSubstrByWidth("Observed combat index: " + (r.engagements == 0 ? "N/A" : r.observedCombatScore() + "/100"), maxTextWidth), tx, ty + 12, 0xFFFFFFFF, false);
+            g.drawString(font, font.plainSubstrByWidth("Aim: " + (r.aimSamples == 0 ? "N/A" : r.aimScore() + "%"), maxTextWidth), tx, ty + 24, 0xFFFFFFFF, false);
+            g.drawString(font, font.plainSubstrByWidth("Position: " + (r.spacingSamples == 0 ? "N/A" : r.positioningScore() + "%"), maxTextWidth), tx, ty + 36, 0xFFFFFFFF, false);
+            g.drawString(font, font.plainSubstrByWidth("Damage trade: " + (r.damageDealt + r.damageTaken == 0 ? "N/A" : r.damageTradeScore() + "%"), maxTextWidth), tx, ty + 48, 0xFFFFFFFF, false);
+            g.drawString(font, font.plainSubstrByWidth("Targets " + r.targetEliminations + " / deaths " + r.playerDeaths + " / engagements " + r.engagements, maxTextWidth), tx, ty + 60, 0xFFFFFFFF, false);
+            g.drawString(font, font.plainSubstrByWidth("Samples: aim " + r.aimSamples + " / position " + r.spacingSamples, maxTextWidth), tx, ty + 72, 0xFFFFFFFF, false);
             String weakness = r.aimSamples == 0 && r.spacingSamples == 0 ? "Weakness analysis: collecting data"
                     : r.aimSamples > 0 && r.aimScore() < 60 ? "Weakness: aim alignment"
                     : r.spacingSamples > 0 && r.positioningScore() < 60 ? "Weakness: positioning"
                     : r.damageDealt + r.damageTaken > 0 && r.damageTradeScore() < 50 ? "Weakness: damage trade"
                     : "No measured weakness threshold crossed";
-            g.drawString(font, font.plainSubstrByWidth(weakness, maxTextWidth), tx, ty + 84, 0xFFCCCCCC);
-            g.drawString(font, "Objective completion is not measured by this client.", tx, ty + 96, 0xFFCCCCCC);
-            g.drawString(font, "HT1 is a target, not a verified rank.", tx, ty + 108, 0xFFFFFFFF);
-            g.drawString(font, "Per-mode observed combat indices", tx, ty + 128, 0xFFFFFFFF);
+            g.drawString(font, font.plainSubstrByWidth(weakness, maxTextWidth), tx, ty + 84, 0xFFCCCCCC, false);
+            g.drawString(font, "Objective completion is not measured by this client.", tx, ty + 96, 0xFFCCCCCC, false);
+            g.drawString(font, "HT1 is a target, not a verified rank.", tx, ty + 108, 0xFFFFFFFF, false);
+            g.drawString(font, "Per-mode observed combat indices", tx, ty + 128, 0xFFFFFFFF, false);
             AiProfile[] profiles = AiProfile.values();
             for (int i = 0; i < profiles.length; i++) {
                 AiProfile profile = profiles[i];
                 PerformanceTracker.Record modeRecord = auto.performance.get(profile);
                 String value = modeRecord.engagements == 0 ? "N/A" : modeRecord.observedCombatScore() + "%";
                 String line = profile.label + ": " + value;
-                g.drawString(font, font.plainSubstrByWidth(line, maxTextWidth), tx, ty + 142 + i * 12, 0xFFFFFFFF);
+                g.drawString(font, font.plainSubstrByWidth(line, maxTextWidth), tx, ty + 142 + i * 12, 0xFFFFFFFF, false);
             }
             g.disableScissor();
         }
