@@ -6,6 +6,8 @@ JDK 21. Build with Gradle 9.2+: `gradle build`; run the development client with 
 
 - 23 selectable practice profiles, including All-round PvP, Sword, Axe, Axe + Shield, Crystal, Anchor, Mace, Spear, Rocket Mace, Speed Mace, BedWars, SkyWars, UHC, Boxing, Sumo, Bridge, Combo, KitPvP, SMP Combat and custom-kit duels.
 - Seven selectable personalities, including an adaptive profile.
+- Mace technique selector: Wind Charge, Smash Chain, Height Control, Counter and HT1 (combined practice pattern).
+- Spear technique selector: Air Drain, Charge Pressure, Reach Control, Disengage and HT1 (combined practice pattern).
 - Moving-target prediction with a configurable, clamped lead-time setting.
 - HT1-style practice simulation: continuous lateral movement, occasional direction changes, tighter movement decisions and timed sprint-reset/jump-critical practice. This is a configurable style approximation, not a verified reproduction of any specific player's gameplay or a claim of HT1 skill.
 - Four additional selectable HT1-inspired practice styles in the Autopilot style selector: Pressure (closer engagement), Orbit (more frequent lateral movement), Counter (reactive direction changes), and Combo (timing-focused engagement). These are configurable training patterns, not exact reproductions of a player or a guarantee of competitive skill.
@@ -20,7 +22,7 @@ JDK 21. Build with Gradle 9.2+: `gradle build`; run the development client with 
 
 The All-round profile uses the existing mixed-weapon selection policy; Axe + Shield selects the axe handler, which can use an offhand shield between swings. The specialist profiles provide starting combat policies, not a complete implementation or mastery guarantee for each game.
 
-BedWars, SkyWars and Bridge objective/economy/build logic is not implemented. The client has no server-side ruleset detection or objective APIs. Crystal, anchor, spear, mace, rocket-mace, speed-mace and other specialist handlers remain client-side heuristics and need controlled in-game validation. The standalone Elytra PvP profile was replaced by Rocket Mace PvP and Speed Mace PvP; existing aerial movement code remains available to those combined styles. Use the mode profile as a practice starting point and train the mode-specific objectives separately.
+BedWars, SkyWars and Bridge objective/economy/build logic is not implemented. The client has no server-side ruleset detection or objective APIs. Crystal, anchor, spear, mace, rocket-mace, speed-mace and other specialist handlers remain client-side heuristics and need controlled in-game validation. Mace and spear technique presets are practice approximations, not verified reproductions of named players or guaranteed competitive techniques. The standalone Elytra PvP profile was replaced by Rocket Mace PvP and Speed Mace PvP; existing aerial movement code remains available to those combined styles. Use the mode profile as a practice starting point and train the mode-specific objectives separately.
 
 ## Important boundaries
 
