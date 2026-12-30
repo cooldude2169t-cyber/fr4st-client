@@ -164,13 +164,39 @@ public final class ClickGui extends Screen {
         float t = Math.min(1, (System.currentTimeMillis() - opened) / 180f);
         int slide = Math.round((1 - t) * (1 - t) * 24);
         int x = left(), y = top() + slide, w = panelWidth(), h = panelHeight();
-        g.fill(x, y, x + w, y + h, 0xF00B101A);
-        g.fill(x, y, x + w, y + 2, 0xFF63D7FF);
-        g.fill(x, y + 22, x + w, y + 23, 0xFF263747);
-        g.drawString(font, "FR4ST CLIENT", x + 10, y + 9, 0xFF75DFFF);
-        g.drawString(font, category.toUpperCase(), x + 100, y + 9, 0xFFB8C9D8);
+        g.fill(x - 5, y - 5, x + w + 5, y + h + 5, 0x70000000);
+        g.fill(x, y, x + w, y + h, 0xF009101A);
+        g.fill(x, y, x + w, y + 3, 0xFF55CFFF);
+        g.fill(x, y + 24, x + w, y + 25, 0xFF26394A);
+        g.fill(x + 1, y + 25, x + 88, y + h - 1, 0xFF0D1723);
+        g.fill(x + 88, y + 25, x + 89, y + h - 1, 0xFF26394A);
+        g.drawString(font, "FR4ST", x + 12, y + 8, 0xFF8DE4FF);
+        g.drawString(font, "CLIENT", x + 51, y + 8, 0xFF607B91);
+        g.drawString(font, category.toUpperCase(), x + 101, y + 8, 0xFFE2EDF7);
         g.enableScissor(x + 3, y + 25, x + w - 3, y + h - 5);
         super.render(g, mouseX, mouseY, delta);
+        // Repaint vanilla widgets with Fr4st's own flat, rounded-inspired visual language.
+        // Input handling remains provided by the original widgets.
+        for (var child : children()) {
+            if (!(child instanceof Button button)) continue;
+            int bx = button.getX();
+            int by = button.getY();
+            int bw = button.getWidth();
+            int bh = button.getHeight();
+            boolean hovered = mouseX >= bx && mouseX < bx + bw && mouseY >= by && mouseY < by + bh;
+            boolean nav = bx < x + 90;
+            boolean selected = nav && button.getMessage().getString().equals(category);
+            int fill = selected ? 0xFF17384A : hovered ? 0xFF1B2B3B : nav ? 0xFF111C29 : 0xFF121E2B;
+            int edge = selected || hovered ? 0xFF55CFFF : 0xFF26394A;
+            g.fill(bx, by, bx + bw, by + bh, fill);
+            g.fill(bx, by, bx + 2, by + bh, edge);
+            g.fill(bx, by, bx + bw, by + 1, 0xFF304457);
+            g.fill(bx, by + bh - 1, bx + bw, by + bh, 0xFF0A111B);
+            String text = button.getMessage().getString();
+            int textColor = selected ? 0xFF8DE4FF : hovered ? 0xFFFFFFFF : 0xFFD0DCE8;
+            g.drawString(font, font.plainSubstrByWidth(text, Math.max(12, bw - 12)),
+                    bx + 7, by + (bh - 8) / 2, textColor);
+        }
         g.disableScissor();
         g.drawString(font, "SCROLL", x + w - 44, y + h - 14, 0xFF71889A);
         SwordAutopilot auto = autopilot();
