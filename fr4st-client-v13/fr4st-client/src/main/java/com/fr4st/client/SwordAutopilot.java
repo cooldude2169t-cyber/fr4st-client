@@ -448,7 +448,7 @@ public final class SwordAutopilot extends Module {
         aim(player, target);
         // Zombies do not use player shields: keep the axe profile focused on safe melee spacing.
         boolean tooClose = distance < 2.0;
-        boolean approaching = distance > Math.min(2.8, config.attackRange);
+        boolean approaching = distance > Math.min(aiSettings.profile.preferredRange, config.attackRange);
         mc.options.keyUp.setDown(approaching && !tooClose);
         mc.options.keyDown.setDown(tooClose);
         mc.options.keyLeft.setDown(distance < 5.0 && strafeDir < 0);
@@ -464,7 +464,7 @@ public final class SwordAutopilot extends Module {
         select(player, ItemStack::isEmpty);
         aim(player, target);
         if (tapTicks > 0) tapTicks--;
-        boolean forward = distance > 2 && tapTicks == 0;
+        boolean forward = distance > aiSettings.profile.preferredRange - 0.4 && tapTicks == 0;
         double yaw = Math.toRadians(player.getYRot());
         Vec3 ahead = new Vec3(-Math.sin(yaw), 0, Math.cos(yaw));
         Vec3 side = new Vec3(ahead.z, 0, -ahead.x);
@@ -487,7 +487,8 @@ public final class SwordAutopilot extends Module {
 
     /** UHC: back away and eat a golden apple when low. */
     private boolean heal(Minecraft mc, LocalPlayer player) {
-        if (player.getHealth() >= 12 && !player.isUsingItem()) return false;
+        boolean eating = player.isUsingItem() && player.getUseItem().is(Items.GOLDEN_APPLE);
+        if (player.getHealth() >= 12 && !eating) return false;
         if (!select(player, st -> st.is(Items.GOLDEN_APPLE))) return false;
         release(mc);
         aim(player, target);
@@ -552,8 +553,8 @@ public final class SwordAutopilot extends Module {
                 : countering ? 3.2 : heightMode ? 2.2 : 1.8;
         mc.options.keyUp.setDown(distance > approachRange);
         mc.options.keyDown.setDown(countering && distance < 3.0);
-        mc.options.keyLeft.setDown(strafeDir < 0);
-        mc.options.keyRight.setDown(strafeDir > 0);
+        mc.options.keyLeft.setDown(!falling && strafeDir < 0);
+        mc.options.keyRight.setDown(!falling && strafeDir > 0);
         mc.options.keySprint.setDown(!countering);
         if (heightMode && player.onGround() && distance < 5 && player.getDeltaMovement().y <= 0)
             mc.options.keyJump.setDown(true);
@@ -594,7 +595,7 @@ public final class SwordAutopilot extends Module {
             case HT1 -> distance < 2.8 || target.swinging && distance < 3.2;
         };
         mc.options.keyUse.setDown(charge);
-        mc.options.keyUp.setDown(charge || distance > (reach ? 4.0 : 3.7));
+        mc.options.keyUp.setDown(!backOff && (charge || distance > (reach ? 4.0 : 3.7)));
         mc.options.keyDown.setDown(backOff);
         mc.options.keySprint.setDown(pressure || ht1Mode ? charge : charge && !disengage);
         mc.options.keyLeft.setDown(!charge && strafeDir < 0);
