@@ -194,9 +194,18 @@ public final class ClickGui extends Screen {
         g.drawString(font, "CLIENT", x + 51, y + 8, 0xFFAAAAAA, false);
         g.drawString(font, category.toUpperCase(), x + 101, y + 8, 0xFFE2EDF7, false);
         g.enableScissor(x + 3, y + 25, x + w - 3, y + h - 5);
+        // Suppress vanilla button labels while rendering widgets. Labels are drawn once
+        // below using the custom minimalist style; drawing both creates a dark doubled glyph.
+        java.util.Map<Button, Component> originalMessages = new java.util.IdentityHashMap<>();
+        for (var child : children()) {
+            if (child instanceof Button button) {
+                originalMessages.put(button, button.getMessage());
+                button.setMessage(Component.empty());
+            }
+        }
         super.render(g, mouseX, mouseY, delta);
-        // Repaint vanilla widgets with Fr4st's own flat, rounded-inspired visual language.
-        // Input handling remains provided by the original widgets.
+        for (var entry : originalMessages.entrySet()) entry.getKey().setMessage(entry.getValue());
+        // Flat, low-contrast controls; custom labels are rendered exactly once.
         for (var child : children()) {
             if (!(child instanceof Button button)) continue;
             int bx = button.getX();
@@ -206,11 +215,11 @@ public final class ClickGui extends Screen {
             boolean hovered = mouseX >= bx && mouseX < bx + bw && mouseY >= by && mouseY < by + bh;
             boolean nav = bx < x + 90;
             boolean selected = nav && button.getMessage().getString().equals(category);
-            int fill = selected ? 0xFF323232 : hovered ? 0xFF2A2A2A : nav ? 0xFF141414 : 0xFF1B1B1B;
-            g.fill(bx, by, bx + bw, by + bh, fill);
+            int fill = selected ? 0xFF252525 : hovered ? 0xFF202020 : nav ? 0x00000000 : 0x00000000;
+            if (fill != 0) g.fill(bx, by, bx + bw, by + bh, fill);
             if (selected) g.fill(bx, by, bx + 2, by + bh, 0xFFB8C4D0);
-            String text = button.getMessage().getString();
-            int textColor = selected ? 0xFFFFFFFF : hovered ? 0xFFFFFFFF : 0xFFE6E6E6;
+            String text = originalMessages.getOrDefault(button, button.getMessage()).getString();
+            int textColor = selected ? 0xFFFFFFFF : hovered ? 0xFFFFFFFF : nav ? 0xFF9A9A9A : 0xFFD0D0D0;
             g.drawString(font, font.plainSubstrByWidth(text, Math.max(12, bw - 12)),
                     bx + 7, by + (bh - 8) / 2, textColor, false);
         }
