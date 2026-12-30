@@ -137,12 +137,28 @@ public final class SwordNeuralPolicy {
     }
 
     public static SwordNeuralPolicy load() {
+        var gson = new GsonBuilder().create();
         try {
             if (Files.exists(FILE)) {
-                SwordNeuralPolicy value = new GsonBuilder().create().fromJson(Files.readString(FILE), SwordNeuralPolicy.class);
+                SwordNeuralPolicy value = gson.fromJson(Files.readString(FILE), SwordNeuralPolicy.class);
                 if (value != null && value.valid()) return value;
             }
-        } catch (Exception e) { Fr4stClient.LOG.warn("Could not load sword neural policy; using fresh weights", e); }
+        } catch (Exception e) {
+            Fr4stClient.LOG.warn("Could not load local sword neural policy; checking bundled model", e);
+        }
+        try (var stream = SwordNeuralPolicy.class.getResourceAsStream("/assets/fr4st/sword-network.json")) {
+            if (stream != null) {
+                SwordNeuralPolicy bundled = gson.fromJson(
+                        new String(stream.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8),
+                        SwordNeuralPolicy.class);
+                if (bundled != null && bundled.valid()) {
+                    bundled.save();
+                    return bundled;
+                }
+            }
+        } catch (Exception e) {
+            Fr4stClient.LOG.warn("Could not load repository-trained sword model", e);
+        }
         return new SwordNeuralPolicy();
     }
 
