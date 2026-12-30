@@ -4,4 +4,4 @@ pluginManagement {
         gradlePluginPortal()
     }
 }
-rootProject.name = 'mace-bot'
+rootProject.name = 'fr4st-client'
