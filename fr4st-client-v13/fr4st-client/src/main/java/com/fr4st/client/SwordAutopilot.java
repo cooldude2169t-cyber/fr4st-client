@@ -450,8 +450,8 @@ public final class SwordAutopilot extends Module {
     }
 
     private void attack(Minecraft mc, LocalPlayer player) {
-        // Final defensive gate: no attack unless the local world is private and the target is a zombie.
-        if (!authorised(mc) || !(target.getType() != EntityType.ZOMBIE) || !target.isAlive()) return;
+        // Final defensive gate: attack only living targets in an unpublished local singleplayer world.
+        if (!authorised(mc) || target == null || !target.isAlive()) return;
         if (mc.hitResult instanceof EntityHitResult hit && hit.getEntity() == target
                 && player.getAttackStrengthScale(0) >= 0.95f) {
             mc.gameMode.attack(player, target);
