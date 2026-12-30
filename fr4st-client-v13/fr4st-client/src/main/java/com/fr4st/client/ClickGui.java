@@ -14,6 +14,8 @@ public final class ClickGui extends Screen {
     private long opened;
     private int scrollOffset;
     private boolean showTrainingGuide;
+    private boolean showTrainingBots = true;
+    private boolean showAllTrainingBots = false;
 
     private int panelWidth() { return Math.max(200, Math.min(560, width - 16)); }
     private int panelHeight() { return Math.min(370, Math.max(160, height - 16)); }
@@ -21,7 +23,7 @@ public final class ClickGui extends Screen {
     private int maxScroll() {
         return switch (category) {
             case "Configure" -> 400;
-            case "Dev" -> 120;
+            case "Dev" -> 1000;
             case "Autopilot" -> 190;
             default -> 110;
         };
@@ -110,6 +112,17 @@ public final class ClickGui extends Screen {
                     rebuildWidgets();
                 }).bounds(left() + 100, y, 210, 20).build());
             }
+        }
+        if (category.equals("Dev")) {
+            addRenderableWidget(Button.builder(Component.literal("Training previews: " + (showTrainingBots ? "ON" : "OFF")), b -> {
+                showTrainingBots = !showTrainingBots;
+                rebuildWidgets();
+            }).bounds(left() + 100, y, contentWidth(220), 20).build());
+            y += 25;
+            addRenderableWidget(Button.builder(Component.literal("Preview count: " + (showAllTrainingBots ? "ALL 400" : "ONE")), b -> {
+                showAllTrainingBots = !showAllTrainingBots;
+                rebuildWidgets();
+            }).bounds(left() + 100, y, contentWidth(220), 20).build());
         }
         for (Module module : modules) {
             if (category.equals("Autopilot") && module instanceof SwordAutopilot auto) {
@@ -271,7 +284,7 @@ public final class ClickGui extends Screen {
             g.drawString(font, "Diagnostics are read-only; no gameplay actions are run here.", dx, dy + 124, 0xFFAAAAAA, false);
             g.disableScissor();
         }
-        if (minecraft.player != null && !category.equals("Configure")) {
+        if (minecraft.player != null && !category.equals("Configure") && !category.equals("Dev")) {
             InventoryScreen.renderEntityInInventoryFollowsMouse(g, x + 330, y + 24, x + 410, y + 170,
                     55, 0.0625f, mouseX, mouseY, minecraft.player);
         }
