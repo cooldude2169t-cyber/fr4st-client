@@ -9,16 +9,19 @@ import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
-/** Nine-tab practice control panel. */
+/** Fr4st control panel: grouped sidebar with one shared theme. */
 public final class ClickGui extends Screen {
-    private static final String[] TABS = {
-            "Dashboard", "Bots", "Modules", "Bot Settings", "Profiles",
-            "Statistics", "Kit Queue", "Visuals", "Keybinds", "About"
+    private static final String[][] GROUPS = {
+            {"MAIN", "Dashboard", "Profiles", "Modules"},
+            {"PRACTICE", "Bot Settings", "Statistics", "Kit Queue"},
+            {"CLIENT", "Visuals", "Keybinds", "About"}
     };
-    private static final int BG = 0xF20D0F14, SIDE = 0xFF12151C, CARD = 0xFF191D27,
-            HOVER = 0xFF232938, ACCENT = 0xFF5CC8FF, TEXT = 0xFFF0F4FA, DIM = 0xFF7D879A;
+    private static final int SIDE_W = 108, HEADER = 28;
+    private int bg, side, card, hover, accent, text, dim, line;
     private static String tab = "Dashboard";
     private record Card(Button button, Supplier<String> title, BooleanSupplier active, boolean nav) {}
+    private record Label(String value, int x, int y, int width, boolean card) {}
+    private final List<Label> labels = new ArrayList<>();
     private final List<Module> modules;
     private final List<Card> cards = new ArrayList<>();
     private int scroll, maxScroll;
@@ -28,10 +31,33 @@ public final class ClickGui extends Screen {
         this.modules = modules;
     }
 
-    private int w() { return Math.max(1, Math.min(620, width - 20)); }
-    private int h() { return Math.max(1, Math.min(390, height - 20)); }
+    private boolean compact() {
+        SwordAutopilot auto = autopilot();
+        return auto != null && auto.aiSettings.compactGui;
+    }
+    private int w() { return Math.max(1, Math.min(compact() ? 500 : 620, width - 20)); }
+    private int h() { return Math.max(1, Math.min(compact() ? 300 : 390, height - 20)); }
     private int left() { return (width - w()) / 2; }
     private int top() { return (height - h()) / 2; }
+
+    private void applyTheme() {
+        SwordAutopilot auto = autopilot();
+        boolean light = auto != null && auto.aiSettings.lightTheme;
+        String name = auto == null ? "blue" : String.valueOf(auto.aiSettings.accent);
+        bg = light ? 0xF8F4F6FA : 0xF20D0F14;
+        side = light ? 0xFFE6EAF1 : 0xFF12151C;
+        card = light ? 0xFFFFFFFF : 0xFF191D27;
+        hover = light ? 0xFFD8DFEA : 0xFF232938;
+        text = light ? 0xFF151A23 : 0xFFF0F4FA;
+        dim = light ? 0xFF5E687A : 0xFF7D879A;
+        line = light ? 0xFFCBD3E0 : 0xFF293241;
+        accent = switch (name) {
+            case "purple" -> light ? 0xFF7B45D6 : 0xFFB48CFF;
+            case "green" -> light ? 0xFF16834A : 0xFF5CE69A;
+            case "red" -> light ? 0xFFC0343F : 0xFFFF6B75;
+            default -> light ? 0xFF0877B8 : 0xFF5CC8FF;
+        };
+    }
 
     private SwordAutopilot autopilot() {
         for (Module module : modules) if (module instanceof SwordAutopilot auto) return auto;
@@ -40,13 +66,22 @@ public final class ClickGui extends Screen {
 
     @Override protected void init() {
         cards.clear();
-        int y = top() + 34;
-        for (String name : TABS) {
-            add(left() + 7, y, 96, 22, () -> name, () -> tab.equals(name), () -> {
-                tab = name;
-                scroll = 0;
-            }, true);
-            y += 25;
+        labels.clear();
+        int count = 0;
+        for (String[] group : GROUPS) count += group.length - 1;
+        int rowH = Math.max(11, Math.min(22, (h() - HEADER - 8 - GROUPS.length * 11) / count));
+        int y = top() + HEADER + 4;
+        for (String[] group : GROUPS) {
+            labels.add(new Label(group[0], left() + 9, y + 1, SIDE_W - 14, false));
+            y += 11;
+            for (int i = 1; i < group.length; i++) {
+                String name = group[i];
+                add(left() + 5, y, SIDE_W - 10, rowH - 1, () -> name, () -> tab.equals(name), () -> {
+                    tab = name;
+                    scroll = 0;
+                }, true);
+                y += rowH;
+            }
         }
 
         SwordAutopilot auto = autopilot();
@@ -62,14 +97,6 @@ public final class ClickGui extends Screen {
                 info(items, "Status: " + auto.status);
                 item(items, () -> auto.enabled() ? "Stop practice bot" : "Start practice bot",
                         auto::enabled, () -> auto.setEnabled(!auto.enabled()));
-            }
-            case "Bots" -> {
-                item(items, () -> auto.enabled() ? "Autopilot: ON" : "Autopilot: OFF", auto::enabled,
-                        () -> auto.setEnabled(!auto.enabled()));
-                for (AiProfile profile : AiProfile.values()) {
-                    item(items, () -> profile.label, () -> settings.profile == profile,
-                            () -> auto.selectProfile(profile));
-                }
             }
             case "Modules" -> {
                 for (Module module : modules) {
@@ -168,23 +195,37 @@ public final class ClickGui extends Screen {
             default -> info(items, "Select a tab.");
         }
 
-        int columns = w() >= 460 ? 2 : 1;
-        int areaX = left() + 112, areaY = top() + 34;
-        int cardW = Math.max(90, (w() - 124 - (columns - 1) * 8) / columns);
-        int visibleRows = Math.max(1, (h() - 54) / 34);
-        maxScroll = Math.max(0, (items.size() + columns - 1) / columns - visibleRows);
+        int areaX = left() + SIDE_W + 8, areaY = top() + HEADER + 20;
+        int areaW = Math.max(60, w() - SIDE_W - 16);
+        int columns = areaW >= 340 ? 2 : 1;
+        int cardW = (areaW - (columns - 1) * 6) / columns;
+        int visibleRows = Math.max(1, (h() - HEADER - 34) / 28);
+
+        // Text rows span the full width; buttons flow into columns.
+        List<int[]> slots = new ArrayList<>();
+        int row = 0, col = 0;
+        for (Object[] entry : items) {
+            boolean isInfo = entry[2] == null;
+            if (isInfo && col > 0) { row++; col = 0; }
+            slots.add(new int[] {row, col});
+            if (isInfo || ++col == columns) { row++; col = 0; }
+        }
+        int rows = row + (col > 0 ? 1 : 0);
+        maxScroll = Math.max(0, rows - visibleRows);
         scroll = Math.min(scroll, maxScroll);
-        for (int i = scroll * columns; i < items.size() && i < (scroll + visibleRows) * columns; i++) {
+        for (int i = 0; i < items.size(); i++) {
+            int r = slots.get(i)[0] - scroll;
+            if (r < 0 || r >= visibleRows) continue;
             Object[] entry = items.get(i);
-            int cell = i - scroll * columns;
             @SuppressWarnings("unchecked") Supplier<String> title = (Supplier<String>) entry[0];
-            add(areaX + (cell % columns) * (cardW + 8), areaY + (cell / columns) * 34,
-                    cardW, 28, title, (BooleanSupplier) entry[1], (Runnable) entry[2], false);
+            int x = areaX + slots.get(i)[1] * (cardW + 6), cy = areaY + r * 28;
+            if (entry[2] == null) labels.add(new Label(title.get(), x, cy, areaW, true));
+            else add(x, cy, cardW, 24, title, (BooleanSupplier) entry[1], (Runnable) entry[2], false);
         }
     }
 
     private static void info(List<Object[]> list, String value) {
-        item(list, () -> value, () -> false, () -> {});
+        item(list, () -> value, () -> false, null);
     }
 
     private static void item(List<Object[]> list, Supplier<String> title,
@@ -216,31 +257,39 @@ public final class ClickGui extends Screen {
     }
 
     @Override public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+        applyTheme();
         super.render(graphics, mouseX, mouseY, delta);
         int x = left(), y = top();
-        graphics.fill(x, y, x + w(), y + h(), BG);
-        graphics.fill(x, y + 28, x + 106, y + h(), SIDE);
-        graphics.fill(x, y, x + w(), y + 2, ACCENT);
-        graphics.drawString(font, "FR4ST", x + 10, y + 11, ACCENT, false);
-        graphics.drawString(font, "CLIENT", x + 44, y + 11, TEXT, false);
-        graphics.drawString(font, "v0.3.3", x + w() - 40, y + 11, DIM, false);
-        graphics.fill(x + 112, y + 29, x + w() - 8, y + 31, 0xFF293241);
-        graphics.drawString(font, tab.toUpperCase(java.util.Locale.ROOT) + " / PRACTICE CONTROL",
-                x + 114, y + 39, DIM, false);
+        graphics.fill(x, y, x + w(), y + h(), bg);
+        graphics.fill(x, y, x + w(), y + HEADER, side);
+        graphics.fill(x, y + HEADER, x + SIDE_W, y + h(), side);
+        graphics.fill(x, y, x + w(), y + 2, accent);
+        graphics.fill(x, y + HEADER - 1, x + w(), y + HEADER, line);
+        graphics.fill(x + SIDE_W, y + HEADER, x + SIDE_W + 1, y + h(), line);
+        graphics.drawString(font, "FR4ST", x + 10, y + 11, accent, false);
+        graphics.drawString(font, "CLIENT", x + 14 + font.width("FR4ST"), y + 11, text, false);
+        graphics.drawString(font, "v0.3.3", x + w() - 8 - font.width("v0.3.3"), y + 11, dim, false);
+        graphics.drawString(font, tab.toUpperCase(java.util.Locale.ROOT), x + SIDE_W + 8, y + HEADER + 7, dim, false);
 
-        for (Card card : cards) {
-            Button button = card.button();
+        for (Label label : labels) {
+            if (label.card()) graphics.fill(label.x(), label.y(), label.x() + label.width(), label.y() + 24, card);
+            graphics.drawString(font, font.plainSubstrByWidth(label.value(), label.width() - 10),
+                    label.x() + (label.card() ? 8 : 0), label.y() + (label.card() ? 8 : 0),
+                    label.card() ? text : dim, false);
+        }
+        for (Card entry : cards) {
+            Button button = entry.button();
             int bx = button.getX(), by = button.getY(), bw = button.getWidth(), bh = button.getHeight();
             boolean hovered = mouseX >= bx && mouseX < bx + bw && mouseY >= by && mouseY < by + bh;
-            boolean active = card.active().getAsBoolean();
-            graphics.fill(bx, by, bx + bw, by + bh, hovered ? HOVER : card.nav() ? SIDE : CARD);
-            if (active) graphics.fill(bx, by, bx + 2, by + bh, ACCENT);
-            graphics.drawString(font, font.plainSubstrByWidth(card.title().get(), bw - 14),
-                    bx + 8, by + (bh - 8) / 2, active ? ACCENT : TEXT, false);
+            boolean active = entry.active().getAsBoolean();
+            graphics.fill(bx, by, bx + bw, by + bh, hovered ? hover : entry.nav() ? (active ? card : side) : card);
+            if (active) graphics.fill(bx, by, bx + 2, by + bh, accent);
+            graphics.drawString(font, font.plainSubstrByWidth(entry.title().get(), bw - 12),
+                    bx + 8, by + (bh - 8) / 2, active ? accent : text, false);
         }
         if (maxScroll > 0) {
-            graphics.drawString(font, "scroll " + (scroll + 1) + "/" + (maxScroll + 1),
-                    x + w() - 82, y + h() - 11, DIM, false);
+            String hint = "scroll " + (scroll + 1) + "/" + (maxScroll + 1);
+            graphics.drawString(font, hint, x + w() - 8 - font.width(hint), y + HEADER + 7, dim, false);
         }
     }
 
