@@ -18,10 +18,9 @@ public final class AiSettings {
     public Personality personality = Personality.HT1_COMPETITIVE;
     public MaceTechnique maceTechnique = MaceTechnique.HT1;
     public SpearTechnique spearTechnique = SpearTechnique.HT1;
-    public boolean trainingTelemetry = true;
+    public boolean telemetry = true;
     public boolean adaptiveLearning = true;
     public boolean edgeSafety = true;
-    public boolean neuralSword = false;
     public double reactionScale = 1.0;
     public double aimLeadTicks = 3.0;
     public double learningRate = 0.15;
@@ -35,8 +34,6 @@ public final class AiSettings {
     public boolean compactGui = false;
     public boolean lightTheme = false;
     public String accent = "blue";
-    public boolean showTrainingStats = true;
-    public boolean variedPractice = true;
 
     public static AiSettings load() {
         try {
