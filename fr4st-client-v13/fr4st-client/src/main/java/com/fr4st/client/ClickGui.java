@@ -186,7 +186,7 @@ public final class ClickGui extends Screen {
         int x = left(), y = top() + slide, w = panelWidth(), h = panelHeight();
         g.fill(x - 5, y - 5, x + w + 5, y + h + 5, 0x70000000);
         g.fill(x, y, x + w, y + h, 0xF0121418);
-        g.fill(x, y, x + w, y + 2, 0xFF829BB5);
+        g.fill(x, y, x + w, y + 2, 0xFFFFFFFF);
         g.fill(x, y + 26, x + w, y + 27, 0xFF282D35);
         g.fill(x + 1, y + 27, x + 99, y + h - 1, 0xFF101216);
         g.fill(x + 99, y + 27, x + 100, y + h - 1, 0xFF282D35);
@@ -215,16 +215,16 @@ public final class ClickGui extends Screen {
             boolean hovered = mouseX >= bx && mouseX < bx + bw && mouseY >= by && mouseY < by + bh;
             boolean nav = bx < x + 100;
             boolean selected = nav && button.getMessage().getString().equals(category);
-            int fill = selected ? 0xFF252B34 : hovered ? 0xFF20252C : 0x00000000;
+            int fill = selected ? 0xFF242424 : hovered ? 0xFF1D1D1D : 0x00000000;
             if (fill != 0) g.fill(bx, by, bx + bw, by + bh, fill);
-            if (selected) g.fill(bx, by, bx + 2, by + bh, 0xFF91A9C4);
+            if (selected) g.fill(bx, by, bx + 2, by + bh, 0xFFFFFFFF);
             String text = originalMessages.getOrDefault(button, button.getMessage()).getString();
-            int textColor = selected ? 0xFFFFFFFF : hovered ? 0xFFE8EDF3 : nav ? 0xFF929BA7 : 0xFFD5DAE1;
+            int textColor = selected ? 0xFFFFFFFF : hovered ? 0xFFE8EDF3 : nav ? 0xFF999999 : 0xFFE5E5E5;
             g.drawString(font, font.plainSubstrByWidth(text, Math.max(12, bw - 12)),
                     bx + 7, by + (bh - 8) / 2, textColor, false);
         }
         g.disableScissor();
-        g.drawString(font, "SCROLL", x + w - 44, y + h - 14, 0xFF747E8B, false);
+        g.drawString(font, "SCROLL", x + w - 44, y + h - 14, 0xFF888888, false);
         SwordAutopilot auto = autopilot();
         if (category.equals("Configure") && auto != null) {
             PerformanceTracker.Record r = auto.performance.get(auto.aiSettings.profile);
