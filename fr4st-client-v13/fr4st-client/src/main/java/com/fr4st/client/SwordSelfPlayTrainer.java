@@ -12,36 +12,47 @@ public final class SwordSelfPlayTrainer {
     public record Result(int episodes, int challengerWins, double meanReward) {}
     private enum OpponentStyle { PRESSURE, ORBIT, COUNTER, ADAPTIVE, MIXED }
 
-    public Result train(SwordNeuralPolicy champion, int requestedEpisodes) {
-        int episodes = 400;
-        int challengerWins = 0;
-        double totalReward = 0;
-        Random seeds = new Random(0x5A17B07L);
+    public Session begin(SwordNeuralPolicy champion) {
+        return new Session(champion);
+    }
 
-        for (int i = 0; i < episodes; i++) {
-            long seed = seeds.nextLong();
-            SwordNeuralPolicy incumbent = champion.copy();
-            SwordNeuralPolicy challenger = champion.copy();
-            challenger.perturb(new Random(seed ^ 0xC0FFEE), 0.018);
+    public final class Session {
+        private final SwordNeuralPolicy champion;
+        private final Random seeds = new Random(0x5A17B07L);
+        private int completed;
+        private int challengerWins;
+        private double totalReward;
 
-            OpponentStyle style = OpponentStyle.values()[i % OpponentStyle.values().length];
-            Episode incumbentRun = simulate(incumbent, new Random(seed), seed, style);
-            Episode challengerRun = simulate(challenger, new Random(seed ^ 0x9E3779B97F4A7C15L), seed, style);
-            incumbent.trainEpisode(incumbentRun.states, incumbentRun.actions, incumbentRun.rewards, 0.0008);
-            challenger.trainEpisode(challengerRun.states, challengerRun.actions, challengerRun.rewards, 0.0008);
+        private Session(SwordNeuralPolicy champion) { this.champion = champion; }
 
-            totalReward += Math.max(incumbentRun.score, challengerRun.score);
-            // Elitist selection: replace the saved champion only when the challenger
-            // beats the incumbent on the same deterministic scenario.
-            if (challengerRun.score > incumbentRun.score) {
-                champion.copyFrom(challenger);
-                challengerWins++;
-            } else {
-                champion.copyFrom(incumbent);
+        public void step(int count) {
+            for (int n = 0; n < count && completed < 400; n++) {
+                long seed = seeds.nextLong();
+                SwordNeuralPolicy incumbent = champion.copy();
+                SwordNeuralPolicy challenger = champion.copy();
+                challenger.perturb(new Random(seed ^ 0xC0FFEE), 0.018);
+                OpponentStyle style = OpponentStyle.values()[completed % OpponentStyle.values().length];
+                Episode incumbentRun = simulate(incumbent, new Random(seed), seed, style);
+                Episode challengerRun = simulate(challenger, new Random(seed ^ 0x9E3779B97F4A7C15L), seed, style);
+                incumbent.trainEpisode(incumbentRun.states, incumbentRun.actions, incumbentRun.rewards, 0.0008);
+                challenger.trainEpisode(challengerRun.states, challengerRun.actions, challengerRun.rewards, 0.0008);
+                totalReward += Math.max(incumbentRun.score, challengerRun.score);
+                if (challengerRun.score > incumbentRun.score) {
+                    champion.copyFrom(challenger);
+                    challengerWins++;
+                } else {
+                    champion.copyFrom(incumbent);
+                }
+                completed++;
             }
+            if (completed == 400) champion.save();
         }
-        champion.save();
-        return new Result(episodes, challengerWins, totalReward / episodes);
+
+        public int completed() { return completed; }
+        public int challengerWins() { return challengerWins; }
+        public double meanReward() { return completed == 0 ? 0 : totalReward / completed; }
+        public boolean isComplete() { return completed >= 400; }
+        public Result result() { return new Result(completed, challengerWins, meanReward()); }
     }
 
     private Episode simulate(SwordNeuralPolicy policy, Random random, long scenarioSeed, OpponentStyle style) {
