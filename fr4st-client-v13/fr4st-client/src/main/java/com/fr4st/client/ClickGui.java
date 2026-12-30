@@ -8,7 +8,7 @@ import net.minecraft.network.chat.Component;
 import java.util.List;
 
 public final class ClickGui extends Screen {
-    private static final String[] CATEGORIES = {"Combat", "Visuals", "Macros", "Autopilot", "Configure"};
+    private static final String[] CATEGORIES = {"Combat", "Visuals", "Macros", "Autopilot", "Configure", "Dev"};
     private static String category = "Combat";
     private final List<Module> modules;
     private long opened;
@@ -21,6 +21,7 @@ public final class ClickGui extends Screen {
     private int maxScroll() {
         return switch (category) {
             case "Configure" -> 400;
+            case "Dev" -> 120;
             case "Autopilot" -> 190;
             default -> 110;
         };
@@ -249,6 +250,25 @@ public final class ClickGui extends Screen {
                 g.drawString(font, "4. Check episode count and last-run score above.", tx, ty + 244, 0xFFCCCCCC, false);
                 g.drawString(font, "Training uses synthetic sparring, not live entities.", tx, ty + 256, 0xFFCCCCCC, false);
             }
+            g.disableScissor();
+        }
+        if (category.equals("Dev")) {
+            int dx = x + 104;
+            int dy = y + 42;
+            int enabled = 0;
+            for (Module module : modules) if (module.enabled()) enabled++;
+            g.enableScissor(x + 94, y + 25, x + w - 4, y + h - 5);
+            g.drawString(font, "DEVELOPER DIAGNOSTICS", dx, dy, 0xFFFFFFFF, false);
+            g.drawString(font, "Client session: " + (minecraft.player != null && minecraft.level != null ? "world loaded" : "menu / disconnected"), dx, dy + 20, 0xFFCCCCCC, false);
+            g.drawString(font, "Loaded modules: " + modules.size(), dx, dy + 36, 0xFFCCCCCC, false);
+            g.drawString(font, "Enabled modules: " + enabled, dx, dy + 52, 0xFFCCCCCC, false);
+            SwordAutopilot devAuto = autopilot();
+            if (devAuto != null) {
+                g.drawString(font, "Training episodes: " + devAuto.neuralTrainingEpisodes(), dx, dy + 68, 0xFFCCCCCC, false);
+                g.drawString(font, "Champion model: " + (devAuto.neuralPolicyTrained() ? "available" : "not trained"), dx, dy + 84, 0xFFCCCCCC, false);
+                g.drawString(font, font.plainSubstrByWidth("Last training run: " + devAuto.trainingSummary, Math.max(64, w - 116)), dx, dy + 100, 0xFFCCCCCC, false);
+            }
+            g.drawString(font, "Diagnostics are read-only; no gameplay actions are run here.", dx, dy + 124, 0xFFAAAAAA, false);
             g.disableScissor();
         }
         if (minecraft.player != null && !category.equals("Configure")) {
