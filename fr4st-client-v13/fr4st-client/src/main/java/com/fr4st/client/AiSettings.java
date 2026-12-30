@@ -15,7 +15,7 @@ public final class AiSettings {
     private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("fr4st-ai.json");
 
     public AiProfile profile = AiProfile.SWORD_PVP;
-    public Personality personality = Personality.ADAPTIVE;
+    public Personality personality = Personality.HT1_COMPETITIVE;
     public MaceTechnique maceTechnique = MaceTechnique.HT1;
     public SpearTechnique spearTechnique = SpearTechnique.HT1;
     public boolean trainingTelemetry = true;
@@ -40,7 +40,7 @@ public final class AiSettings {
                 AiSettings value = new GsonBuilder().create().fromJson(json, AiSettings.class);
                 if (value != null) {
                     if (value.profile == null) value.profile = AiProfile.SWORD_PVP;
-                    if (value.personality == null) value.personality = Personality.ADAPTIVE;
+                    if (value.personality == null) value.personality = Personality.HT1_COMPETITIVE;
                     if (value.maceTechnique == null) value.maceTechnique = MaceTechnique.HT1;
                     if (value.spearTechnique == null) value.spearTechnique = SpearTechnique.HT1;
                     if (!Double.isFinite(value.reactionScale)) value.reactionScale = 1.0;
