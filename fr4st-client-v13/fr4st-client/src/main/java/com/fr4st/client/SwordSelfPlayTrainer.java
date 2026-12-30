@@ -6,10 +6,11 @@ import java.util.Random;
 
 /**
  * Deterministic mirror-tournament trainer. Each policy copy faces the same
- * procedurally generated zombie scenario; no player entities are simulated.
+ * synthetic sparring profile; no player entities are simulated.
  */
 public final class SwordSelfPlayTrainer {
     public record Result(int episodes, int challengerWins, double meanReward) {}
+    private enum OpponentStyle { PRESSURE, ORBIT, COUNTER, ADAPTIVE, MIXED }
 
     public Result train(SwordNeuralPolicy champion, int requestedEpisodes) {
         int episodes = Math.max(2, Math.min(500, requestedEpisodes));
@@ -22,8 +23,9 @@ public final class SwordSelfPlayTrainer {
             SwordNeuralPolicy challenger = champion.copy();
             challenger.perturb(new Random(seed ^ 0xC0FFEE), 0.018);
 
-            Episode incumbentRun = simulate(champion, new Random(seed), seed);
-            Episode challengerRun = simulate(challenger, new Random(seed ^ 0x9E3779B97F4A7C15L), seed);
+            OpponentStyle style = OpponentStyle.values()[i % OpponentStyle.values().length];
+            Episode incumbentRun = simulate(champion, new Random(seed), seed, style);
+            Episode challengerRun = simulate(challenger, new Random(seed ^ 0x9E3779B97F4A7C15L), seed, style);
             champion.trainEpisode(incumbentRun.states, incumbentRun.actions, incumbentRun.rewards, 0.0008);
             challenger.trainEpisode(challengerRun.states, challengerRun.actions, challengerRun.rewards, 0.0008);
 
@@ -37,7 +39,7 @@ public final class SwordSelfPlayTrainer {
         return new Result(episodes, challengerWins, totalReward / episodes);
     }
 
-    private Episode simulate(SwordNeuralPolicy policy, Random random, long scenarioSeed) {
+    private Episode simulate(SwordNeuralPolicy policy, Random random, long scenarioSeed, OpponentStyle style) {
         double distance = 3.0 + random.nextDouble() * 4.0;
         double alignment = 0.55 + random.nextDouble() * 0.4;
         double cooldown = random.nextDouble();
@@ -96,7 +98,15 @@ public final class SwordSelfPlayTrainer {
 
             cooldown = Math.min(1.0, cooldown + 0.14);
             distance = Math.max(1.0, Math.min(8.0, distance - zombieClosing));
-            zombieClosing = Math.max(-0.12, Math.min(0.12, zombieClosing + (random.nextDouble() - 0.5) * 0.025));
+            double drift = switch (style) {
+                case PRESSURE -> 0.025 + (random.nextDouble() - 0.5) * 0.02;
+                case ORBIT -> random.nextBoolean() ? 0.045 : -0.045;
+                case COUNTER -> zombieSwingIn > 3 ? -0.018 : 0.035;
+                case ADAPTIVE -> distance > 3.2 ? 0.03 : -0.025;
+                case MIXED -> (random.nextDouble() - 0.5) * 0.08;
+            };
+            zombieClosing = Math.max(-0.12, Math.min(0.12,
+                    zombieClosing * 0.65 + drift * 0.35 + (random.nextDouble() - 0.5) * 0.016));
             alignment = Math.max(0.0, Math.min(1.0, alignment - 0.002));
 
             zombieSwingIn--;
