@@ -8,7 +8,7 @@ import net.minecraft.network.chat.Component;
 import java.util.List;
 
 public final class ClickGui extends Screen {
-    private static final String[] CATEGORIES = {"Combat", "Visuals", "Macros", "Autopilot", "HT1 Performance"};
+    private static final String[] CATEGORIES = {"Combat", "Visuals", "Macros", "Autopilot", "Configure"};
     private static String category = "Combat";
     private final List<Module> modules;
     private long opened;
@@ -19,7 +19,7 @@ public final class ClickGui extends Screen {
     private int contentWidth(int preferred) { return Math.max(90, Math.min(preferred, panelWidth() - 112)); }
     private int maxScroll() {
         return switch (category) {
-            case "HT1 Performance" -> 300;
+            case "Configure" -> 340;
             case "Autopilot" -> 190;
             default -> 110;
         };
@@ -52,9 +52,15 @@ public final class ClickGui extends Screen {
             y += 24;
         }
         y = top() + 28 - scrollOffset;
-        if (category.equals("HT1 Performance")) {
+        if (category.equals("Configure")) {
             SwordAutopilot auto = autopilot();
             if (auto != null) {
+                addRenderableWidget(Button.builder(Component.literal("Run offline training (48 episodes)"), b -> {
+                    String result = auto.trainNeuralPolicy(48);
+                    auto.trainingSummary = result.replace("offline training: ", "");
+                    rebuildWidgets();
+                }).bounds(left() + 100, y, contentWidth(230), 20).build());
+                y += 25;
                 addRenderableWidget(Button.builder(Component.literal("Mode: " + auto.aiSettings.profile.label), b -> {
                     AiProfile[] all = AiProfile.values();
                     auto.selectProfile(all[(auto.aiSettings.profile.ordinal() + 1) % all.length]);
@@ -200,7 +206,7 @@ public final class ClickGui extends Screen {
         g.disableScissor();
         g.drawString(font, "SCROLL", x + w - 44, y + h - 14, 0xFF999999, false);
         SwordAutopilot auto = autopilot();
-        if (category.equals("HT1 Performance") && auto != null) {
+        if (category.equals("Configure") && auto != null) {
             PerformanceTracker.Record r = auto.performance.get(auto.aiSettings.profile);
             int tx = x + 100;
             int maxTextWidth = Math.max(64, w - 116);
@@ -232,7 +238,7 @@ public final class ClickGui extends Screen {
             }
             g.disableScissor();
         }
-        if (minecraft.player != null && !category.equals("HT1 Performance")) {
+        if (minecraft.player != null && !category.equals("Configure")) {
             InventoryScreen.renderEntityInInventoryFollowsMouse(g, x + 330, y + 24, x + 410, y + 170,
                     55, 0.0625f, mouseX, mouseY, minecraft.player);
         }
