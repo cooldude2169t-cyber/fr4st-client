@@ -19,7 +19,7 @@ public final class ClickGui extends Screen {
     private int contentWidth(int preferred) { return Math.max(90, Math.min(preferred, panelWidth() - 112)); }
     private int maxScroll() {
         return switch (category) {
-            case "HT1 Performance" -> 260;
+            case "HT1 Performance" -> 300;
             case "Autopilot" -> 190;
             default -> 110;
         };
@@ -176,32 +176,34 @@ public final class ClickGui extends Screen {
         SwordAutopilot auto = autopilot();
         if (category.equals("HT1 Performance") && auto != null) {
             PerformanceTracker.Record r = auto.performance.get(auto.aiSettings.profile);
+            int tx = x + 100;
+            int maxTextWidth = Math.max(64, w - 116);
             g.enableScissor(x + 94, y + 25, x + w - 4, y + h - 5);
-            int tx = x + 100, ty = y + 142 - scrollOffset;
-            g.drawString(font, "Selected mode: " + auto.aiSettings.profile.label, tx, ty, 0xFF7FDBFF);
-            g.drawString(font, "Observed combat index: " + (r.engagements == 0 ? "N/A" : r.observedCombatScore() + "/100"), tx, ty + 12, 0xFFFFFFFF);
-            g.drawString(font, "Aim: " + (r.aimSamples == 0 ? "N/A" : r.aimScore() + "%"), tx, ty + 24, 0xFFFFFFFF);
-            g.drawString(font, "Position: " + (r.spacingSamples == 0 ? "N/A" : r.positioningScore() + "%"), tx, ty + 36, 0xFFFFFFFF);
-            g.drawString(font, "Damage trade: " + (r.damageDealt + r.damageTaken == 0 ? "N/A" : r.damageTradeScore() + "%"), tx, ty + 48, 0xFFFFFFFF);
-            g.drawString(font, "Targets " + r.targetEliminations + " / deaths " + r.playerDeaths + " / engagements " + r.engagements, tx, ty + 60, 0xFFFFFFFF);
-            g.drawString(font, "Samples: aim " + r.aimSamples + " / position " + r.spacingSamples, tx, ty + 72, 0xFFFFFFFF);
+            int ty = y + 220 - scrollOffset;
+            g.drawString(font, font.plainSubstrByWidth("Selected mode: " + auto.aiSettings.profile.label, maxTextWidth), tx, ty, 0xFF7FDBFF);
+            g.drawString(font, font.plainSubstrByWidth("Observed combat index: " + (r.engagements == 0 ? "N/A" : r.observedCombatScore() + "/100"), maxTextWidth), tx, ty + 12, 0xFFFFFFFF);
+            g.drawString(font, font.plainSubstrByWidth("Aim: " + (r.aimSamples == 0 ? "N/A" : r.aimScore() + "%"), maxTextWidth), tx, ty + 24, 0xFFFFFFFF);
+            g.drawString(font, font.plainSubstrByWidth("Position: " + (r.spacingSamples == 0 ? "N/A" : r.positioningScore() + "%"), maxTextWidth), tx, ty + 36, 0xFFFFFFFF);
+            g.drawString(font, font.plainSubstrByWidth("Damage trade: " + (r.damageDealt + r.damageTaken == 0 ? "N/A" : r.damageTradeScore() + "%"), maxTextWidth), tx, ty + 48, 0xFFFFFFFF);
+            g.drawString(font, font.plainSubstrByWidth("Targets " + r.targetEliminations + " / deaths " + r.playerDeaths + " / engagements " + r.engagements, maxTextWidth), tx, ty + 60, 0xFFFFFFFF);
+            g.drawString(font, font.plainSubstrByWidth("Samples: aim " + r.aimSamples + " / position " + r.spacingSamples, maxTextWidth), tx, ty + 72, 0xFFFFFFFF);
             String weakness = r.aimSamples == 0 && r.spacingSamples == 0 ? "Weakness analysis: collecting data"
                     : r.aimSamples > 0 && r.aimScore() < 60 ? "Weakness: aim alignment"
                     : r.spacingSamples > 0 && r.positioningScore() < 60 ? "Weakness: positioning"
                     : r.damageDealt + r.damageTaken > 0 && r.damageTradeScore() < 50 ? "Weakness: damage trade"
                     : "No measured weakness threshold crossed";
-            g.drawString(font, weakness, tx, ty + 84, 0xFFFFAA00);
-            g.drawString(font, "Per-mode observed combat indices", x + 320, y + 142, 0xFF7FDBFF);
+            g.drawString(font, font.plainSubstrByWidth(weakness, maxTextWidth), tx, ty + 84, 0xFFFFAA00);
+            g.drawString(font, "Objective completion is not measured by this client.", tx, ty + 96, 0xFFFFAA00);
+            g.drawString(font, "HT1 is a target, not a verified rank.", tx, ty + 108, 0xFF7FDBFF);
+            g.drawString(font, "Per-mode observed combat indices", tx, ty + 128, 0xFF7FDBFF);
             AiProfile[] profiles = AiProfile.values();
             for (int i = 0; i < profiles.length; i++) {
                 AiProfile profile = profiles[i];
                 PerformanceTracker.Record modeRecord = auto.performance.get(profile);
-                int col = i / 10, row = i % 10;
                 String value = modeRecord.engagements == 0 ? "N/A" : modeRecord.observedCombatScore() + "%";
-                g.drawString(font, profile.label + ": " + value, x + 320 + col * 120, y + 156 + row * 10, 0xFFFFFFFF);
+                String line = profile.label + ": " + value;
+                g.drawString(font, font.plainSubstrByWidth(line, maxTextWidth), tx, ty + 142 + i * 12, 0xFFFFFFFF);
             }
-            g.drawString(font, "Objective completion is not measured by this client.", tx, ty + 104, 0xFFFFAA00);
-            g.drawString(font, "HT1 is a target, not a verified rank.", tx, ty + 116, 0xFF7FDBFF);
             g.disableScissor();
         }
         if (minecraft.player != null && !category.equals("HT1 Performance")) {
