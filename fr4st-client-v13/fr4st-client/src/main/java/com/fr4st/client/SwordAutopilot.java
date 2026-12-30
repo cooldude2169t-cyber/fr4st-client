@@ -30,7 +30,7 @@ public final class SwordAutopilot extends Module {
     public Weapon weapon = Weapon.SWORD;
     private int windCooldown, tapTicks;
     public boolean ht1;
-    public enum Style { BALANCED, AGGRESSIVE, DEFENSIVE }
+    public enum Style { BALANCED, AGGRESSIVE, DEFENSIVE, HT1_PRESSURE, HT1_ORBIT, HT1_COUNTER, HT1_COMBO }
     public Style style = Style.BALANCED;
     public final Stats stats = new Stats();
     public final AiSettings aiSettings = AiSettings.load();
@@ -95,8 +95,15 @@ public final class SwordAutopilot extends Module {
         if (reaction > 0) { reaction--; release(mc); status = "reacting"; return; }
 
         if (--strafeTicks <= 0) {
-            boolean competitive = ht1 || aiSettings.personality == AiSettings.Personality.HT1_COMPETITIVE;
-            strafeTicks = competitive ? 6 + random.nextInt(7) : 8 + random.nextInt(14);
+            boolean competitive = ht1 || aiSettings.personality == AiSettings.Personality.HT1_COMPETITIVE
+                    || style.name().startsWith("HT1_");
+            strafeTicks = switch (style) {
+                case HT1_ORBIT -> 4 + random.nextInt(5);
+                case HT1_COUNTER -> 9 + random.nextInt(6);
+                case HT1_PRESSURE -> 5 + random.nextInt(5);
+                case HT1_COMBO -> 6 + random.nextInt(6);
+                default -> competitive ? 6 + random.nextInt(7) : 8 + random.nextInt(14);
+            };
             if (competitive && target != null) {
                 // Prefer a continuous lateral lane; occasionally reverse to avoid a perfectly
                 // predictable orbit. This is a practice-style movement pattern, not rank emulation.
@@ -107,7 +114,9 @@ public final class SwordAutopilot extends Module {
                 strafeDir = Math.abs(targetLateral) > 0.025
                         ? (targetLateral > 0 ? -1 : 1)
                         : (random.nextBoolean() ? 1 : -1);
-                if (random.nextInt(5) == 0) strafeDir = -strafeDir;
+                if (style == Style.HT1_COUNTER && target.swinging) strafeDir = -strafeDir;
+                else if (style == Style.HT1_ORBIT && random.nextInt(8) == 0) strafeDir = -strafeDir;
+                else if (random.nextInt(style == Style.HT1_PRESSURE ? 8 : 5) == 0) strafeDir = -strafeDir;
             } else {
                 strafeDir = random.nextInt(3) - 1;
             }
@@ -156,7 +165,14 @@ public final class SwordAutopilot extends Module {
                 + adaptiveRangeAdjustment()
                 + (style == Style.DEFENSIVE ? 0.3 : style == Style.AGGRESSIVE ? -0.3 : 0)
                 + (aiSettings.personality == AiSettings.Personality.TACTICAL && opponentRecovery > 0 ? -0.35 : 0)
-                + (ht1 && opponentRecovery == 0 && player.getAttackStrengthScale(0) < 0.9f ? 0.7 : 0);
+                + (ht1 && opponentRecovery == 0 && player.getAttackStrengthScale(0) < 0.9f ? 0.7 : 0)
+                + switch (style) {
+                    case HT1_PRESSURE -> -0.35;
+                    case HT1_ORBIT -> 0.25;
+                    case HT1_COUNTER -> target.swinging ? 0.45 : -0.1;
+                    case HT1_COMBO -> player.getAttackStrengthScale(0) < 0.85f ? 0.35 : -0.15;
+                    default -> 0.0;
+                };
         mc.options.keyUp.setDown(!retreat && distance > hold);
         mc.options.keyDown.setDown(retreat || distance < hold - 0.8);
         boolean competitiveMovement = ht1 || aiSettings.personality == AiSettings.Personality.HT1_COMPETITIVE;
@@ -177,7 +193,9 @@ public final class SwordAutopilot extends Module {
         mc.options.keyJump.setDown(player.horizontalCollision || player.isInWater());
         status = retreat ? "retreating" : "fighting " + target.getName().getString();
 
-        if (ht1 || aiSettings.personality == AiSettings.Personality.HT1_COMPETITIVE) {
+        if (ht1 || aiSettings.personality == AiSettings.Personality.HT1_COMPETITIVE
+                || style == Style.HT1_COMBO || style == Style.HT1_COUNTER
+                || style == Style.HT1_PRESSURE || style == Style.HT1_ORBIT) {
             combo(mc, player, distance);
         } else if (distance <= config.attackRange + 0.5) {
             attack(mc, player);
