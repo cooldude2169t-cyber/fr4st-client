@@ -56,11 +56,13 @@ final class Advanced {
                         && mc.level.getBlockState(p.above()).isAir()
                         && mc.level.getEntities(null, new net.minecraft.world.phys.AABB(p.above())).isEmpty());
         if (base != null) {
-            if (select(player, Items.END_CRYSTAL)) use(mc, player, base);
+            if (!select(player, Items.END_CRYSTAL)) return "no end crystals in hotbar";
+            use(mc, player, base);
             return "placing crystal";
         }
         BlockPos floor = find(mc, player, target, p -> open(mc, p));
-        if (floor != null && select(player, Items.OBSIDIAN)) use(mc, player, floor);
+        if (!select(player, Items.OBSIDIAN)) return "no obsidian in hotbar";
+        if (floor != null) use(mc, player, floor);
         return "placing obsidian";
     }
 
@@ -83,7 +85,8 @@ final class Advanced {
             return charged ? "detonating" : "charging anchor";
         }
         BlockPos floor = find(mc, player, target, p -> open(mc, p));
-        if (floor != null && select(player, Items.RESPAWN_ANCHOR)) use(mc, player, floor);
+        if (!select(player, Items.RESPAWN_ANCHOR)) return "no respawn anchor in hotbar";
+        if (floor != null) use(mc, player, floor);
         return "placing anchor";
     }
 
