@@ -65,9 +65,9 @@ public final class ClickGui extends Screen {
         if (category.equals("Bot Lab")) {
             SwordAutopilot auto = autopilot();
             if (auto != null) {
-                addRenderableWidget(Button.builder(Component.literal("Train best model (400 episodes)"), b -> {
-                    String result = auto.trainNeuralPolicy(400);
-                    auto.trainingSummary = result.replace("offline training: ", "");
+                addRenderableWidget(Button.builder(Component.literal(auto.isContinuousTraining()
+                        ? "Stop continuous training" : "Start continuous training"), b -> {
+                    auto.toggleContinuousTraining();
                     rebuildWidgets();
                 }).bounds(left() + 122, y, contentWidth(230), 20).build());
                 y += 25;
@@ -80,6 +80,15 @@ public final class ClickGui extends Screen {
             }
         }
         if (category.equals("Training")) {
+            SwordAutopilot auto = autopilot();
+            if (auto != null) {
+                addRenderableWidget(Button.builder(Component.literal(auto.isContinuousTraining()
+                        ? "Stop continuous training" : "Start continuous training"), b -> {
+                    auto.toggleContinuousTraining();
+                    rebuildWidgets();
+                }).bounds(left() + 122, y, contentWidth(230), 20).build());
+                y += 25;
+            }
             addRenderableWidget(Button.builder(Component.literal("Training display: " + (showAllTrainingBots ? "ALL 400" : "BEST ONLY")), b -> {
                 showAllTrainingBots = !showAllTrainingBots;
                 rebuildWidgets();
@@ -219,9 +228,10 @@ public final class ClickGui extends Screen {
             g.drawString(font, "Enabled modules: " + enabled, dx, dy + 52, 0xFFCCCCCC, false);
             SwordAutopilot devAuto = autopilot();
             if (devAuto != null) {
-                g.drawString(font, "Training episodes: " + devAuto.neuralTrainingEpisodes(), dx, dy + 68, 0xFFCCCCCC, false);
-                g.drawString(font, "Champion model: " + (devAuto.neuralPolicyTrained() ? "available" : "not trained"), dx, dy + 84, 0xFFCCCCCC, false);
-                g.drawString(font, font.plainSubstrByWidth("Last training run: " + devAuto.trainingSummary, Math.max(64, w - 144)), dx, dy + 100, 0xFFCCCCCC, false);
+                g.drawString(font, "Training: " + (devAuto.isContinuousTraining() ? "RUNNING" : "STOPPED"), dx, dy + 68, 0xFFCCCCCC, false);
+                g.drawString(font, "Training episodes: " + devAuto.neuralTrainingEpisodes(), dx, dy + 84, 0xFFCCCCCC, false);
+                g.drawString(font, "Champion model: " + (devAuto.neuralPolicyTrained() ? "available" : "not trained"), dx, dy + 100, 0xFFCCCCCC, false);
+                g.drawString(font, font.plainSubstrByWidth("Live: " + devAuto.trainingSummary, Math.max(64, w - 144)), dx, dy + 116, 0xFFCCCCCC, false);
             }
             g.drawString(font, "Synthetic scenarios only; no live-player actions are run here.", dx, dy + 124, 0xFFAAAAAA, false);
             {
