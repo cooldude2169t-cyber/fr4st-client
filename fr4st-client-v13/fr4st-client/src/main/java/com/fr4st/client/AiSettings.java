@@ -10,10 +10,14 @@ import java.nio.file.Path;
 /** Persistent AI choices and bounded training controls. */
 public final class AiSettings {
     public enum Personality { AGGRESSIVE, DEFENSIVE, TACTICAL, ADAPTIVE, MECHANICAL, MIXED_SPECIALIST, HT1_COMPETITIVE }
+    public enum MaceTechnique { WIND_CHARGE, SMASH_CHAIN, HEIGHT_CONTROL, COUNTER, HT1 }
+    public enum SpearTechnique { AIR_DRAIN, CHARGE_PRESSURE, REACH_CONTROL, DISENGAGE, HT1 }
     private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("fr4st-ai.json");
 
     public AiProfile profile = AiProfile.SWORD_PVP;
     public Personality personality = Personality.ADAPTIVE;
+    public MaceTechnique maceTechnique = MaceTechnique.HT1;
+    public SpearTechnique spearTechnique = SpearTechnique.HT1;
     public boolean trainingTelemetry = true;
     public boolean adaptiveLearning = true;
     public boolean edgeSafety = true;
@@ -37,6 +41,8 @@ public final class AiSettings {
                 if (value != null) {
                     if (value.profile == null) value.profile = AiProfile.SWORD_PVP;
                     if (value.personality == null) value.personality = Personality.ADAPTIVE;
+                    if (value.maceTechnique == null) value.maceTechnique = MaceTechnique.HT1;
+                    if (value.spearTechnique == null) value.spearTechnique = SpearTechnique.HT1;
                     if (!Double.isFinite(value.reactionScale)) value.reactionScale = 1.0;
                     if (!Double.isFinite(value.aimLeadTicks)) value.aimLeadTicks = 3.0;
                     if (!Double.isFinite(value.learningRate)) value.learningRate = 0.15;
