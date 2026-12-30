@@ -13,13 +13,14 @@ public final class ClickGui extends Screen {
     private final List<Module> modules;
     private long opened;
     private int scrollOffset;
+    private boolean showTrainingGuide;
 
     private int panelWidth() { return Math.max(200, Math.min(560, width - 16)); }
     private int panelHeight() { return Math.min(370, Math.max(160, height - 16)); }
     private int contentWidth(int preferred) { return Math.max(90, Math.min(preferred, panelWidth() - 112)); }
     private int maxScroll() {
         return switch (category) {
-            case "Configure" -> 340;
+            case "Configure" -> 400;
             case "Autopilot" -> 190;
             default -> 110;
         };
@@ -55,9 +56,14 @@ public final class ClickGui extends Screen {
         if (category.equals("Configure")) {
             SwordAutopilot auto = autopilot();
             if (auto != null) {
-                addRenderableWidget(Button.builder(Component.literal("Run offline training (48 episodes)"), b -> {
-                    String result = auto.trainNeuralPolicy(48);
+                addRenderableWidget(Button.builder(Component.literal("Train best model (350 episodes)"), b -> {
+                    String result = auto.trainNeuralPolicy(350);
                     auto.trainingSummary = result.replace("offline training: ", "");
+                    rebuildWidgets();
+                }).bounds(left() + 100, y, contentWidth(230), 20).build());
+                y += 25;
+                addRenderableWidget(Button.builder(Component.literal("Training guide: " + (showTrainingGuide ? "SHOWN" : "HIDDEN")), b -> {
+                    showTrainingGuide = !showTrainingGuide;
                     rebuildWidgets();
                 }).bounds(left() + 100, y, contentWidth(230), 20).build());
                 y += 25;
@@ -232,15 +238,16 @@ public final class ClickGui extends Screen {
                     + " | episodes: " + auto.neuralTrainingEpisodes(), tx, ty + 140, 0xFFFFFFFF, false);
             g.drawString(font, font.plainSubstrByWidth("Last run: " + auto.trainingSummary, maxTextWidth),
                     tx, ty + 152, 0xFFCCCCCC, false);
-            g.drawString(font, "Profiles: pressure / orbit / counter / adaptive / mixed", tx, ty + 164, 0xFFCCCCCC, false);
-            g.drawString(font, "Per-mode observed combat indices", tx, ty + 180, 0xFFFFFFFF, false);
-            AiProfile[] profiles = AiProfile.values();
-            for (int i = 0; i < profiles.length; i++) {
-                AiProfile profile = profiles[i];
-                PerformanceTracker.Record modeRecord = auto.performance.get(profile);
-                String value = modeRecord.engagements == 0 ? "N/A" : modeRecord.observedCombatScore() + "%";
-                String line = profile.label + ": " + value;
-                g.drawString(font, font.plainSubstrByWidth(line, maxTextWidth), tx, ty + 194 + i * 12, 0xFFFFFFFF, false);
+            g.drawString(font, "Saved model: BEST CHAMPION ONLY", tx, ty + 164, 0xFFFFFFFF, false);
+            g.drawString(font, font.plainSubstrByWidth("Candidates are evaluated internally; only the champion is saved/displayed.", maxTextWidth),
+                    tx, ty + 176, 0xFFCCCCCC, false);
+            if (showTrainingGuide) {
+                g.drawString(font, "TRAINING GUIDE", tx, ty + 196, 0xFFFFFFFF, false);
+                g.drawString(font, "1. Select the Sword profile.", tx, ty + 208, 0xFFCCCCCC, false);
+                g.drawString(font, "2. Run 350 offline synthetic episodes per batch.", tx, ty + 220, 0xFFCCCCCC, false);
+                g.drawString(font, "3. The champion is kept when it scores best.", tx, ty + 232, 0xFFCCCCCC, false);
+                g.drawString(font, "4. Check episode count and last-run score above.", tx, ty + 244, 0xFFCCCCCC, false);
+                g.drawString(font, "Training uses synthetic sparring, not live entities.", tx, ty + 256, 0xFFCCCCCC, false);
             }
             g.disableScissor();
         }
