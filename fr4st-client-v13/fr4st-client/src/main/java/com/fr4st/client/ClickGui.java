@@ -12,6 +12,18 @@ public final class ClickGui extends Screen {
     private static String category = "Combat";
     private final List<Module> modules;
     private long opened;
+    private int scrollOffset;
+
+    private int panelWidth() { return Math.min(560, Math.max(280, width - 16)); }
+    private int panelHeight() { return Math.min(370, Math.max(160, height - 16)); }
+    private int contentWidth(int preferred) { return Math.max(90, Math.min(preferred, panelWidth() - 112)); }
+    private int maxScroll() {
+        return switch (category) {
+            case "HT1 Performance" -> 260;
+            case "Autopilot" -> 190;
+            default -> 110;
+        };
+    }
 
     public ClickGui(List<Module> modules) {
         super(Component.literal("Fr4st Client"));
@@ -25,13 +37,13 @@ public final class ClickGui extends Screen {
         return "Combat";
     }
 
-    private int left() { return width / 2 - 280; }
-    private int top() { return height / 2 - 185; }
+    private int left() { return (width - panelWidth()) / 2; }
+    private int top() { return (height - panelHeight()) / 2; }
 
     @Override
     protected void init() {
         if (opened == 0) opened = System.currentTimeMillis();
-        int y = top() + 28;
+        int y = top() + 28 - scrollOffset;
         for (String name : CATEGORIES) {
             addRenderableWidget(Button.builder(Component.literal(name), b -> {
                 category = name;
@@ -39,7 +51,7 @@ public final class ClickGui extends Screen {
             }).bounds(left() + 8, y, 74, 20).build());
             y += 24;
         }
-        y = top() + 28;
+        y = top() + 28 - scrollOffset;
         if (category.equals("HT1 Performance")) {
             SwordAutopilot auto = autopilot();
             if (auto != null) {
@@ -47,7 +59,7 @@ public final class ClickGui extends Screen {
                     AiProfile[] all = AiProfile.values();
                     auto.selectProfile(all[(auto.aiSettings.profile.ordinal() + 1) % all.length]);
                     rebuildWidgets();
-                }).bounds(left() + 100, y, 210, 20).build());
+                }).bounds(left() + 100, y, contentWidth(210), 20).build());
                 y += 25;
                 addRenderableWidget(Button.builder(Component.literal("Personality: " + auto.aiSettings.personality), b -> {
                     AiSettings.Personality[] all = AiSettings.Personality.values();
@@ -92,13 +104,13 @@ public final class ClickGui extends Screen {
                     var all = SwordAutopilot.Style.values();
                     auto.style = all[(auto.style.ordinal() + 1) % all.length];
                     b.setMessage(Component.literal("Style: " + auto.style));
-                }).bounds(left() + 94, top() + 100, 140, 20).build());
+                }).bounds(left() + 94, top() + 100 - scrollOffset, contentWidth(140), 20).build());
             }
             if (!categoryOf(module).equals(category)) continue;
             addRenderableWidget(Button.builder(label(module), b -> {
                 module.setEnabled(!module.enabled());
                 b.setMessage(label(module));
-            }).bounds(left() + 94, y, 140, 20).build());
+            }).bounds(left() + 94, y, contentWidth(140), 20).build());
             y += 24;
             if (module instanceof SwordAutopilot auto) {
                 addRenderableWidget(Button.builder(Component.literal("Weapon: " + auto.weapon), b -> {
@@ -113,7 +125,7 @@ public final class ClickGui extends Screen {
                         auto.aiSettings.maceTechnique = all[(auto.aiSettings.maceTechnique.ordinal() + 1) % all.length];
                         auto.aiSettings.save();
                         b.setMessage(Component.literal("Mace technique: " + auto.aiSettings.maceTechnique));
-                    }).bounds(left() + 94, y, 190, 20).build());
+                    }).bounds(left() + 94, y, contentWidth(190), 20).build());
                     y += 24;
                 } else if (auto.weapon == SwordAutopilot.Weapon.SPEAR) {
                     addRenderableWidget(Button.builder(Component.literal("Spear technique: " + auto.aiSettings.spearTechnique), b -> {
@@ -151,11 +163,16 @@ public final class ClickGui extends Screen {
         // Ease-out slide on open.
         float t = Math.min(1, (System.currentTimeMillis() - opened) / 180f);
         int slide = Math.round((1 - t) * (1 - t) * 24);
-        int x = left(), y = top() + slide;
-        g.fill(x, y, x + 560, y + 370, 0xE0101722);
-        g.fill(x, y, x + 340, y + 2, 0xFF7FDBFF);
-        g.drawString(font, "FR4ST CLIENT", x + 8, y + 10, 0xFF7FDBFF);
+        int x = left(), y = top() + slide, w = panelWidth(), h = panelHeight();
+        g.fill(x, y, x + w, y + h, 0xF00B101A);
+        g.fill(x, y, x + w, y + 2, 0xFF63D7FF);
+        g.fill(x, y + 22, x + w, y + 23, 0xFF263747);
+        g.drawString(font, "FR4ST CLIENT", x + 10, y + 9, 0xFF75DFFF);
+        g.drawString(font, category.toUpperCase(), x + 100, y + 9, 0xFFB8C9D8);
+        g.enableScissor(x + 3, y + 25, x + w - 3, y + h - 5);
         super.render(g, mouseX, mouseY, delta);
+        g.disableScissor();
+        g.drawString(font, "SCROLL", x + w - 44, y + h - 14, 0xFF71889A);
         SwordAutopilot auto = autopilot();
         if (category.equals("HT1 Performance") && auto != null) {
             PerformanceTracker.Record r = auto.performance.get(auto.aiSettings.profile);
@@ -189,6 +206,16 @@ public final class ClickGui extends Screen {
             InventoryScreen.renderEntityInInventoryFollowsMouse(g, x + 330, y + 24, x + 410, y + 170,
                     55, 0.0625f, mouseX, mouseY, minecraft.player);
         }
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        int next = Math.max(0, Math.min(maxScroll(), scrollOffset - (int) Math.signum(scrollY) * 24));
+        if (next != scrollOffset) {
+            scrollOffset = next;
+            rebuildWidgets();
+        }
+        return true;
     }
 
     @Override
