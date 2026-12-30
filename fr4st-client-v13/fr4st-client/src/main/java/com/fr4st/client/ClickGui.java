@@ -101,11 +101,34 @@ public final class ClickGui extends Screen {
                                 : Math.round((settings.learningRate + 0.05) * 100.0) / 100.0);
             }
             case "Profiles" -> {
-                info(items, "Choose a preset practice profile:");
+                info(items, "Preset bot profile:");
                 for (AiProfile profile : AiProfile.values()) {
                     item(items, () -> profile.label, () -> settings.profile == profile,
                             () -> auto.selectProfile(profile));
                 }
+                info(items, "Saved configuration: " + ProfileStore.activeName());
+                item(items, () -> "Save current settings", () -> false,
+                        () -> message(ProfileStore.save(ProfileStore.activeName(), auto.config(), settings)));
+                item(items, () -> "Load saved settings", () -> false,
+                        () -> message(ProfileStore.load(ProfileStore.activeName(), auto.config(), settings)));
+                item(items, () -> "Duplicate as " + ProfileStore.activeName() + "_copy", () -> false,
+                        () -> message(ProfileStore.duplicate(ProfileStore.activeName(),
+                                ProfileStore.activeName() + "_copy")));
+                item(items, () -> "Rename saved profile to " + ProfileStore.activeName() + "_new", () -> false,
+                        () -> message(ProfileStore.rename(ProfileStore.activeName(),
+                                ProfileStore.activeName() + "_new")));
+                item(items, () -> "Delete saved profile", () -> false,
+                        () -> message(ProfileStore.delete(ProfileStore.activeName())));
+                item(items, () -> "Reset saved profiles and settings", () -> false,
+                        () -> message(ProfileStore.reset(auto.config(), settings)));
+                item(items, () -> "Export saved profile JSON", () -> false,
+                        () -> message(ProfileStore.exportProfile(ProfileStore.activeName())));
+                item(items, () -> "Import exported JSON", () -> false,
+                        () -> message(ProfileStore.importProfile(
+                                net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir()
+                                        .resolve("fr4st-profiles").resolve("exports")
+                                        .resolve(ProfileStore.activeName() + ".json"),
+                                ProfileStore.activeName() + "_import")));
             }
             case "Statistics" -> {
                 PerformanceTracker.Record record = auto.performance.get(settings.profile);
@@ -170,6 +193,12 @@ public final class ClickGui extends Screen {
             @SuppressWarnings("unchecked") Supplier<String> title = (Supplier<String>) entry[0];
             add(areaX + (cell % columns) * (cardW + 8), areaY + (cell / columns) * 34,
                     cardW, 28, title, (BooleanSupplier) entry[1], (Runnable) entry[2], false);
+        }
+    }
+
+    private void message(String text) {
+        if (minecraft != null && minecraft.player != null) {
+            minecraft.player.displayClientMessage(Component.literal("Fr4st: " + text), true);
         }
     }
 
