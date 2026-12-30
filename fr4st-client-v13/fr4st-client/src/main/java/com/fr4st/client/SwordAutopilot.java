@@ -1,0 +1,396 @@
+package com.fr4st.client;
+
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import java.util.function.Predicate;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.Vec3;
+import java.util.Random;
+
+public final class SwordAutopilot extends Module {
+    private final Config config;
+    private final Advanced advanced;
+    private final Random random = new Random();
+    private LivingEntity target;
+    private int reaction, strafeTicks, strafeDir = 1;
+    private double errorYaw, errorPitch;
+    public String status = "idle";
+    public enum Weapon { SWORD, MACE, SPEAR, AXE, BOXING, SUMO, UHC, MIXED, CRYSTAL, ANCHOR, RANGED, ELYTRA, SPEAR_ELYTRA, ROCKET_MACE, SPEED_MACE }
+    public Weapon weapon = Weapon.SWORD;
+    private int windCooldown, tapTicks;
+    public boolean ht1;
+    public enum Style { BALANCED, AGGRESSIVE, DEFENSIVE }
+    public Style style = Style.BALANCED;
+    public final Stats stats = new Stats();
+    public final AiSettings aiSettings = AiSettings.load();
+    public final PerformanceTracker performance = new PerformanceTracker();
+    private float lastHealth, lastTargetHealth;
+    private int opponentRecovery;
+
+    public SwordAutopilot(Config config) {
+        super("Autopilot");
+        this.config = config;
+        this.advanced = new Advanced(config);
+        this.weapon = aiSettings.profile.weapon;
+        applyPersonality();
+    }
+
+    /** Only worlds hosted by this client. Never remote servers. */
+    public static boolean authorised(Minecraft mc) {
+        return mc.hasSingleplayerServer();
+    }
+
+    @Override
+    public void tick(Minecraft mc) {
+        LocalPlayer player = mc.player;
+        if (player != null && !player.isAlive() && target != null) {
+            stats.result(aiSettings.profile.name(), false);
+            if (aiSettings.trainingTelemetry) performance.result(aiSettings.profile, false);
+        }
+        if (player == null || mc.level == null || !authorised(mc) || !player.isAlive()) {
+            setEnabled(false);
+            return;
+        }
+        if (mc.screen != null) { release(mc); return; }
+
+        if (target != null) {
+            Stats.Mode record = stats.get(aiSettings.profile.name());
+            record.dealt += Math.max(0, lastTargetHealth - target.getHealth());
+            double dealt = Math.max(0, lastTargetHealth - target.getHealth());
+            double taken = Math.max(0, lastHealth - player.getHealth());
+            record.taken += taken;
+            if (aiSettings.trainingTelemetry) {
+                performance.sample(aiSettings.profile,
+                        player.getLookAngle().dot(target.getBoundingBox().getCenter().subtract(player.getEyePosition()).normalize()) > 0.985,
+                        Math.abs(player.distanceTo(target) - aiSettings.profile.preferredRange) <= 1.25,
+                        dealt, taken);
+            }
+            if (target.isDeadOrDying()) {
+                stats.result(aiSettings.profile.name(), true);
+                if (aiSettings.trainingTelemetry) performance.result(aiSettings.profile, true);
+                target = null;
+            }
+        }
+        lastHealth = player.getHealth();
+        LivingEntity next = findTarget(mc, player);
+        if (next != null) lastTargetHealth = next.getHealth();
+        if (next != target) {
+            target = next;
+            if (target != null && aiSettings.trainingTelemetry) performance.engagement(aiSettings.profile);
+            reaction = (int)Math.ceil((ht1 ? 3 : config.reactionTicks) * aiSettings.reactionScale);
+        }
+        if (target == null) { release(mc); status = "searching"; return; }
+        if (reaction > 0) { reaction--; release(mc); status = "reacting"; return; }
+
+        if (--strafeTicks <= 0) {
+            strafeTicks = 8 + random.nextInt(14);
+            strafeDir = random.nextInt(3) - 1;
+            double precision = switch (aiSettings.personality) {
+                case MECHANICAL, HT1_COMPETITIVE -> 0.2;
+                case TACTICAL -> 0.45;
+                case ADAPTIVE -> 0.6;
+                case MIXED_SPECIALIST -> 0.35;
+                case AGGRESSIVE, DEFENSIVE -> 1.0;
+            };
+            errorYaw = random.nextGaussian() * config.aimError * precision;
+            errorPitch = random.nextGaussian() * config.aimError * precision * 0.5;
+        }
+        double distance = player.distanceTo(target);
+        if (windCooldown > 0) windCooldown--;
+        Weapon mode = weapon == Weapon.MIXED ? choose(player, distance) : weapon;
+        if (mode.ordinal() >= Weapon.CRYSTAL.ordinal()) {
+            // Release movement only, so bows stay drawn between ticks.
+            boolean using = mc.options.keyUse.isDown();
+            release(mc);
+            mc.options.keyUse.setDown(using && (mode == Weapon.RANGED || mode == Weapon.SPEAR_ELYTRA));
+            status = advanced.run(mc, player, target, mode);
+            return;
+        }
+        if (mode == Weapon.MACE) { mace(mc, player, distance); return; }
+        if (mode == Weapon.SPEAR) { spear(mc, player, distance); return; }
+        if (mode == Weapon.AXE) { axe(mc, player, distance); return; }
+        if (mode == Weapon.BOXING || mode == Weapon.SUMO) { fists(mc, player, distance, mode == Weapon.SUMO); return; }
+        if (mode == Weapon.UHC && heal(mc, player)) return;
+        mc.options.keyUse.setDown(false);
+        select(player, st -> st.is(ItemTags.SWORDS));
+        aim(player, target);
+        double retreatAt = switch (aiSettings.personality) {
+            case AGGRESSIVE -> 4;
+            case DEFENSIVE -> 11;
+            case TACTICAL -> target.swinging ? 8 : 6;
+            case ADAPTIVE -> performance.get(aiSettings.profile).damageTradeScore() < 45 ? 9 : 6;
+            case MECHANICAL, MIXED_SPECIALIST, HT1_COMPETITIVE -> 7;
+        };
+        boolean retreat = player.getHealth() < retreatAt;
+        // Stay just outside reach, then step in while the opponent recovers from a swing.
+        if (opponentRecovery > 0) opponentRecovery--;
+        if (target.swinging && opponentRecovery == 0) opponentRecovery = 12;
+        double hold = aiSettings.profile.preferredRange + stats.get(aiSettings.profile.name()).spacing
+                + (style == Style.DEFENSIVE ? 0.3 : style == Style.AGGRESSIVE ? -0.3 : 0)
+                + (aiSettings.personality == AiSettings.Personality.TACTICAL && opponentRecovery > 0 ? -0.35 : 0)
+                + (ht1 && opponentRecovery == 0 && player.getAttackStrengthScale(0) < 0.9f ? 0.7 : 0);
+        mc.options.keyUp.setDown(!retreat && distance > hold);
+        mc.options.keyDown.setDown(retreat || distance < hold - 0.8);
+        mc.options.keyLeft.setDown(distance < 5 && strafeDir < 0);
+        mc.options.keyRight.setDown(distance < 5 && strafeDir > 0);
+        if (aiSettings.profile.arenaAwareness) {
+            double yaw = Math.toRadians(player.getYRot());
+            Vec3 ahead = new Vec3(-Math.sin(yaw), 0, Math.cos(yaw));
+            Vec3 side = new Vec3(ahead.z, 0, -ahead.x);
+            if (mc.options.keyUp.isDown() && !safe(mc, player, ahead)) mc.options.keyUp.setDown(false);
+            if (mc.options.keyLeft.isDown() && !safe(mc, player, side)) mc.options.keyLeft.setDown(false);
+            if (mc.options.keyRight.isDown() && !safe(mc, player, side.scale(-1))) mc.options.keyRight.setDown(false);
+        }
+        mc.options.keySprint.setDown(!retreat);
+        mc.options.keyJump.setDown(player.horizontalCollision || player.isInWater());
+        status = retreat ? "retreating" : "fighting " + target.getName().getString();
+
+        if (ht1 || aiSettings.personality == AiSettings.Personality.HT1_COMPETITIVE) {
+            combo(mc, player, distance);
+        } else if (distance <= config.attackRange + 0.5) {
+            attack(mc, player);
+        }
+    }
+
+    private void applyPersonality() {
+        switch (aiSettings.personality) {
+            case AGGRESSIVE -> style = Style.AGGRESSIVE;
+            case DEFENSIVE -> style = Style.DEFENSIVE;
+            case TACTICAL, ADAPTIVE, MECHANICAL, MIXED_SPECIALIST, HT1_COMPETITIVE -> style = Style.BALANCED;
+        }
+        ht1 = aiSettings.personality == AiSettings.Personality.HT1_COMPETITIVE;
+    }
+
+    public void selectProfile(AiProfile profile) {
+        aiSettings.profile = profile;
+        weapon = profile.weapon;
+        aiSettings.save();
+    }
+
+    public void selectPersonality(AiSettings.Personality personality) {
+        aiSettings.personality = personality;
+        applyPersonality();
+        aiSettings.save();
+    }
+
+    private LivingEntity findTarget(Minecraft mc, LocalPlayer player) {
+        LivingEntity best = null;
+        double bestScore = Double.POSITIVE_INFINITY;
+        double range = weapon == Weapon.ELYTRA || weapon == Weapon.SPEAR_ELYTRA
+                || weapon == Weapon.ROCKET_MACE || weapon == Weapon.SPEED_MACE ? 64 : 24;
+        for (var entity : mc.level.entitiesForRendering()) {
+            if (!(entity instanceof LivingEntity living) || living == player) continue;
+            if (!(living instanceof Player || living instanceof Monster)) continue;
+            if (!living.isAlive() || living.isSpectator() || living.isInvisible()) continue;
+            if (living instanceof Player other && other.isCreative()) continue;
+            if (!player.hasLineOfSight(living)) continue;
+            double distance = player.distanceTo(living);
+            if (distance > range) continue;
+            Vec3 direction = living.getBoundingBox().getCenter().subtract(player.getEyePosition()).normalize();
+            double alignment = player.getLookAngle().dot(direction);
+            double score = distance + (living instanceof Player ? -1.25 : 1.5)
+                    + (1.0 - alignment) * 2.0
+                    + (living.getHealth() / Math.max(1.0f, living.getMaxHealth())) * 0.35
+                    - (living == target ? 0.8 : 0.0);
+            if (score < bestScore) { best = living; bestScore = score; }
+        }
+        return best;
+    }
+
+    /** Jump crits, sprint reset after each hit and shield use between swings. */
+    private void combo(Minecraft mc, LocalPlayer player, double distance) {
+        float charge = player.getAttackStrengthScale(0);
+        if (tapTicks > 0) {
+            tapTicks--;
+            mc.options.keyUp.setDown(false);
+            mc.options.keySprint.setDown(false);
+        }
+        if (player.onGround() && distance < 3.2 && charge > 0.6f && charge < 0.85f) {
+            mc.options.keyJump.setDown(true);
+        }
+        boolean falling = !player.onGround() && player.getDeltaMovement().y < 0;
+        // Critical hits need the player to not be sprinting.
+        if (falling && charge > 0.8f) mc.options.keySprint.setDown(false);
+        boolean block = charge < 0.6f && distance < 3.5 && player.getOffhandItem().is(Items.SHIELD);
+        mc.options.keyUse.setDown(block);
+        if (charge >= 0.95f && !player.isUsingItem() && (player.onGround() || falling)
+                && mc.hitResult instanceof EntityHitResult hit && hit.getEntity() == target) {
+            attack(mc, player);
+            tapTicks = 2;
+        }
+    }
+
+    private boolean has(LocalPlayer player, Predicate<ItemStack> wanted) {
+        for (int slot = 0; slot < 9; slot++) {
+            if (wanted.test(player.getInventory().getItem(slot))) return true;
+        }
+        return false;
+    }
+
+    private Weapon choose(LocalPlayer player, double distance) {
+        if (target.isBlocking() && has(player, st -> st.is(ItemTags.AXES))) return Weapon.AXE;
+        if (distance > 5 && has(player, st -> st.is(ItemTags.SPEARS))) return Weapon.SPEAR;
+        if (has(player, st -> st.is(Items.MACE)) && (player.fallDistance > 1.5
+                || has(player, st -> st.is(Items.WIND_CHARGE)) && windCooldown == 0)) return Weapon.MACE;
+        return has(player, st -> st.is(ItemTags.SWORDS)) ? Weapon.SWORD : Weapon.AXE;
+    }
+
+    /** Blocks with an offhand shield between swings; the axe disables a blocking target. */
+    private void axe(Minecraft mc, LocalPlayer player, double distance) {
+        release(mc);
+        if (!select(player, st -> st.is(ItemTags.AXES))) { status = "no axe in hotbar"; return; }
+        aim(player, target);
+        mc.options.keyUp.setDown(distance > 2.4);
+        mc.options.keyLeft.setDown(strafeDir < 0);
+        mc.options.keyRight.setDown(strafeDir > 0);
+        boolean ready = player.getAttackStrengthScale(0) >= 0.95f;
+        mc.options.keyUse.setDown(!ready && distance < 4 && player.getOffhandItem().is(Items.SHIELD));
+        status = target.isBlocking() ? "breaking shield" : "axe";
+        if (ready && !player.isUsingItem()) attack(mc, player);
+    }
+
+    /** Empty hand, sprint reset after each hit. Sumo also refuses to walk off edges. */
+    private void fists(Minecraft mc, LocalPlayer player, double distance, boolean sumo) {
+        release(mc);
+        select(player, ItemStack::isEmpty);
+        aim(player, target);
+        if (tapTicks > 0) tapTicks--;
+        boolean forward = distance > 2 && tapTicks == 0;
+        double yaw = Math.toRadians(player.getYRot());
+        Vec3 ahead = new Vec3(-Math.sin(yaw), 0, Math.cos(yaw));
+        Vec3 side = new Vec3(ahead.z, 0, -ahead.x);
+        mc.options.keyUp.setDown(forward && (!sumo || safe(mc, player, ahead)));
+        mc.options.keySprint.setDown(forward);
+        mc.options.keyLeft.setDown(strafeDir < 0 && (!sumo || safe(mc, player, side)));
+        mc.options.keyRight.setDown(strafeDir > 0 && (!sumo || safe(mc, player, side.scale(-1))));
+        status = sumo ? "sumo" : "boxing";
+        if (mc.hitResult instanceof EntityHitResult hit && hit.getEntity() == target
+                && player.getAttackStrengthScale(0) >= 0.95f) {
+            attack(mc, player);
+            tapTicks = 3;
+        }
+    }
+
+    private boolean safe(Minecraft mc, LocalPlayer player, Vec3 direction) {
+        var next = net.minecraft.core.BlockPos.containing(player.position().add(direction.scale(1.2)));
+        return !mc.level.getBlockState(next.below()).isAir() || !mc.level.getBlockState(next.below(2)).isAir();
+    }
+
+    /** UHC: back away and eat a golden apple when low. */
+    private boolean heal(Minecraft mc, LocalPlayer player) {
+        if (player.getHealth() >= 12 && !player.isUsingItem()) return false;
+        if (!select(player, st -> st.is(Items.GOLDEN_APPLE))) return false;
+        release(mc);
+        aim(player, target);
+        mc.options.keyUse.setDown(true);
+        mc.options.keyDown.setDown(true);
+        status = "eating";
+        return true;
+    }
+
+    private boolean select(LocalPlayer player, Predicate<ItemStack> wanted) {
+        for (int slot = 0; slot < 9; slot++) {
+            if (wanted.test(player.getInventory().getItem(slot))) {
+                player.getInventory().setSelectedSlot(slot);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void attack(Minecraft mc, LocalPlayer player) {
+        if (mc.hitResult instanceof EntityHitResult hit && hit.getEntity() == target
+                && player.getAttackStrengthScale(0) >= 0.95f) {
+            mc.gameMode.attack(player, target);
+            player.swing(InteractionHand.MAIN_HAND);
+        }
+    }
+
+    /** Wind charge launch, then smash on the way down. Plain mace hits without charges. */
+    private void mace(Minecraft mc, LocalPlayer player, double distance) {
+        release(mc);
+        boolean grounded = player.onGround();
+        if (grounded && distance < 4 && windCooldown == 0
+                && select(player, st -> st.is(Items.WIND_CHARGE))) {
+            status = "launching";
+            player.setXRot(player.getXRot() + step(90 - player.getXRot()));
+            if (player.getXRot() > 80) {
+                player.jumpFromGround();
+                mc.gameMode.useItem(player, InteractionHand.MAIN_HAND);
+                windCooldown = 50;
+            }
+            return;
+        }
+        if (!select(player, st -> st.is(Items.MACE))) { status = "no mace in hotbar"; return; }
+        aim(player, target);
+        mc.options.keyUp.setDown(distance > 1.5);
+        mc.options.keySprint.setDown(true);
+        status = grounded ? "closing in" : "airborne";
+        boolean falling = player.fallDistance > 1.5;
+        if (falling || (grounded && windCooldown < 30)) attack(mc, player);
+    }
+
+    /** Spear: charge from range, jab between 2 and 4.5 blocks, back off when closer. */
+    private void spear(Minecraft mc, LocalPlayer player, double distance) {
+        if (!select(player, st -> st.is(ItemTags.SPEARS))) {
+            release(mc);
+            status = "no spear in hotbar";
+            return;
+        }
+        aim(player, target);
+        boolean charge = distance > 6 || (mc.options.keyUse.isDown() && distance > 3);
+        mc.options.keyUse.setDown(charge);
+        mc.options.keyUp.setDown(charge || distance > 3.8);
+        mc.options.keyDown.setDown(!charge && distance < 2.8);
+        mc.options.keySprint.setDown(charge);
+        mc.options.keyLeft.setDown(!charge && strafeDir < 0);
+        mc.options.keyRight.setDown(!charge && strafeDir > 0);
+        status = charge ? "charging" : "jab range";
+        var toTarget = target.getBoundingBox().getCenter().subtract(player.getEyePosition()).normalize();
+        if (!charge && distance > 2.2 && distance < 4.4 && player.getLookAngle().dot(toTarget) > 0.98
+                && player.getAttackStrengthScale(0) >= 1) {
+            KeyMapping.click(KeyBindingHelper.getBoundKeyOf(mc.options.keyAttack));
+        }
+    }
+
+    private void aim(LocalPlayer player, LivingEntity entity) {
+        Vec3 d = entity.position().add(entity.getDeltaMovement().multiply(ht1 ? 2 : 0, 0, ht1 ? 2 : 0)).add(0, entity.getBbHeight() * 0.7, 0).subtract(player.getEyePosition());
+        double yaw = Math.toDegrees(Math.atan2(d.z, d.x)) - 90 + errorYaw;
+        double pitch = -Math.toDegrees(Math.atan2(d.y, Math.hypot(d.x, d.z))) + errorPitch;
+        player.setYRot(player.getYRot() + step(Mth.wrapDegrees((float) yaw - player.getYRot())));
+        player.setXRot(Mth.clamp(player.getXRot() + step((float) pitch - player.getXRot()), -90, 90));
+    }
+
+    private float step(float delta) {
+        float max = (float) config.turnSpeed * (ht1 ? 2 : 1);
+        return Mth.clamp(delta * 0.45f, -max, max);
+    }
+
+    private void release(Minecraft mc) {
+        var o = mc.options;
+        for (var key : new net.minecraft.client.KeyMapping[]{o.keyUp, o.keyDown, o.keyLeft, o.keyRight, o.keyJump, o.keySprint, o.keyUse}) {
+            key.setDown(false);
+        }
+    }
+
+    @Override
+    protected void onDisable(Minecraft mc) {
+        target = null;
+        stats.save();
+        performance.save();
+        aiSettings.save();
+        status = "idle";
+        release(mc);
+    }
+}

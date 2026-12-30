@@ -1,0 +1,161 @@
+package com.fr4st.client;
+
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.network.chat.Component;
+import java.util.List;
+
+public final class ClickGui extends Screen {
+    private static final String[] CATEGORIES = {"Combat", "Visuals", "Macros", "Autopilot", "HT1 Performance"};
+    private static String category = "Combat";
+    private final List<Module> modules;
+    private long opened;
+
+    public ClickGui(List<Module> modules) {
+        super(Component.literal("Fr4st Client"));
+        this.modules = modules;
+    }
+
+    private static String categoryOf(Module m) {
+        if (m instanceof Esp) return "Visuals";
+        if (m instanceof Macros) return "Macros";
+        if (m instanceof SwordAutopilot) return "Autopilot";
+        return "Combat";
+    }
+
+    private int left() { return width / 2 - 280; }
+    private int top() { return height / 2 - 185; }
+
+    @Override
+    protected void init() {
+        if (opened == 0) opened = System.currentTimeMillis();
+        int y = top() + 28;
+        for (String name : CATEGORIES) {
+            addRenderableWidget(Button.builder(Component.literal(name), b -> {
+                category = name;
+                rebuildWidgets();
+            }).bounds(left() + 8, y, 74, 20).build());
+            y += 24;
+        }
+        y = top() + 28;
+        if (category.equals("HT1 Performance")) {
+            SwordAutopilot auto = autopilot();
+            if (auto != null) {
+                addRenderableWidget(Button.builder(Component.literal("Mode: " + auto.aiSettings.profile.label), b -> {
+                    AiProfile[] all = AiProfile.values();
+                    auto.selectProfile(all[(auto.aiSettings.profile.ordinal() + 1) % all.length]);
+                    rebuildWidgets();
+                }).bounds(left() + 100, y, 210, 20).build());
+                y += 25;
+                addRenderableWidget(Button.builder(Component.literal("Personality: " + auto.aiSettings.personality), b -> {
+                    AiSettings.Personality[] all = AiSettings.Personality.values();
+                    auto.selectPersonality(all[(auto.aiSettings.personality.ordinal() + 1) % all.length]);
+                    rebuildWidgets();
+                }).bounds(left() + 100, y, 210, 20).build());
+                y += 25;
+                addRenderableWidget(Button.builder(Component.literal("Telemetry: " + (auto.aiSettings.trainingTelemetry ? "ON" : "OFF")), b -> {
+                    auto.aiSettings.trainingTelemetry = !auto.aiSettings.trainingTelemetry;
+                    auto.aiSettings.save();
+                    rebuildWidgets();
+                }).bounds(left() + 100, y, 210, 20).build());
+                y += 25;
+                addRenderableWidget(Button.builder(Component.literal("Reaction: " + String.format("%.1fx", auto.aiSettings.reactionScale)), b -> {
+                    auto.aiSettings.reactionScale = auto.aiSettings.reactionScale >= 1.5 ? 0.5 : auto.aiSettings.reactionScale + 0.25;
+                    auto.aiSettings.save();
+                    rebuildWidgets();
+                }).bounds(left() + 100, y, 210, 20).build());
+            }
+        }
+        for (Module module : modules) {
+            if (category.equals("Autopilot") && module instanceof SwordAutopilot auto) {
+                addRenderableWidget(Button.builder(Component.literal("Style: " + auto.style), b -> {
+                    var all = SwordAutopilot.Style.values();
+                    auto.style = all[(auto.style.ordinal() + 1) % all.length];
+                    b.setMessage(Component.literal("Style: " + auto.style));
+                }).bounds(left() + 94, top() + 100, 140, 20).build());
+            }
+            if (!categoryOf(module).equals(category)) continue;
+            addRenderableWidget(Button.builder(label(module), b -> {
+                module.setEnabled(!module.enabled());
+                b.setMessage(label(module));
+            }).bounds(left() + 94, y, 140, 20).build());
+            y += 24;
+            if (module instanceof SwordAutopilot auto) {
+                addRenderableWidget(Button.builder(Component.literal("Weapon: " + auto.weapon), b -> {
+                    var all = SwordAutopilot.Weapon.values();
+                    auto.weapon = all[(auto.weapon.ordinal() + 1) % all.length];
+                    b.setMessage(Component.literal("Weapon: " + auto.weapon));
+                }).bounds(left() + 94, y, 140, 20).build());
+                y += 24;
+                addRenderableWidget(Button.builder(Component.literal(skill(auto)), b -> {
+                    auto.ht1 = !auto.ht1;
+                    b.setMessage(Component.literal(skill(auto)));
+                }).bounds(left() + 94, y, 140, 20).build());
+                y += 24;
+            }
+        }
+    }
+
+    private SwordAutopilot autopilot() {
+        for (Module module : modules) if (module instanceof SwordAutopilot auto) return auto;
+        return null;
+    }
+
+    private static String skill(SwordAutopilot auto) {
+        return "Skill: " + (auto.ht1 ? "HT1 target profile" : "Standard");
+    }
+
+    private static Component label(Module m) {
+        return Component.literal(m.name + (m.enabled() ? "  [ON]" : "  [OFF]"));
+    }
+
+    @Override
+    public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
+        // Ease-out slide on open.
+        float t = Math.min(1, (System.currentTimeMillis() - opened) / 180f);
+        int slide = Math.round((1 - t) * (1 - t) * 24);
+        int x = left(), y = top() + slide;
+        g.fill(x, y, x + 560, y + 370, 0xE0101722);
+        g.fill(x, y, x + 340, y + 2, 0xFF7FDBFF);
+        g.drawString(font, "FR4ST CLIENT", x + 8, y + 10, 0xFF7FDBFF);
+        super.render(g, mouseX, mouseY, delta);
+        SwordAutopilot auto = autopilot();
+        if (category.equals("HT1 Performance") && auto != null) {
+            PerformanceTracker.Record r = auto.performance.get(auto.aiSettings.profile);
+            int tx = x + 100, ty = y + 142;
+            g.drawString(font, "Selected mode: " + auto.aiSettings.profile.label, tx, ty, 0xFF7FDBFF);
+            g.drawString(font, "Observed combat index: " + (r.engagements == 0 ? "N/A" : r.observedCombatScore() + "/100"), tx, ty + 12, 0xFFFFFFFF);
+            g.drawString(font, "Aim: " + (r.aimSamples == 0 ? "N/A" : r.aimScore() + "%"), tx, ty + 24, 0xFFFFFFFF);
+            g.drawString(font, "Position: " + (r.spacingSamples == 0 ? "N/A" : r.positioningScore() + "%"), tx, ty + 36, 0xFFFFFFFF);
+            g.drawString(font, "Damage trade: " + (r.damageDealt + r.damageTaken == 0 ? "N/A" : r.damageTradeScore() + "%"), tx, ty + 48, 0xFFFFFFFF);
+            g.drawString(font, "Targets " + r.targetEliminations + " / deaths " + r.playerDeaths + " / engagements " + r.engagements, tx, ty + 60, 0xFFFFFFFF);
+            g.drawString(font, "Samples: aim " + r.aimSamples + " / position " + r.spacingSamples, tx, ty + 72, 0xFFFFFFFF);
+            String weakness = r.aimSamples == 0 && r.spacingSamples == 0 ? "Weakness analysis: collecting data"
+                    : r.aimSamples > 0 && r.aimScore() < 60 ? "Weakness: aim alignment"
+                    : r.spacingSamples > 0 && r.positioningScore() < 60 ? "Weakness: positioning"
+                    : r.damageDealt + r.damageTaken > 0 && r.damageTradeScore() < 50 ? "Weakness: damage trade"
+                    : "No measured weakness threshold crossed";
+            g.drawString(font, weakness, tx, ty + 84, 0xFFFFAA00);
+            g.drawString(font, "Per-mode observed combat indices", x + 320, y + 142, 0xFF7FDBFF);
+            AiProfile[] profiles = AiProfile.values();
+            for (int i = 0; i < profiles.length; i++) {
+                AiProfile profile = profiles[i];
+                PerformanceTracker.Record modeRecord = auto.performance.get(profile);
+                int col = i / 10, row = i % 10;
+                String value = modeRecord.engagements == 0 ? "N/A" : modeRecord.observedCombatScore() + "%";
+                g.drawString(font, profile.label + ": " + value, x + 320 + col * 120, y + 156 + row * 10, 0xFFFFFFFF);
+            }
+            g.drawString(font, "Objective completion is not measured by this client.", tx, ty + 104, 0xFFFFAA00);
+            g.drawString(font, "HT1 is a target, not a verified rank.", tx, ty + 116, 0xFF7FDBFF);
+        }
+        if (minecraft.player != null && !category.equals("HT1 Performance")) {
+            InventoryScreen.renderEntityInInventoryFollowsMouse(g, x + 330, y + 24, x + 410, y + 170,
+                    55, 0.0625f, mouseX, mouseY, minecraft.player);
+        }
+    }
+
+    @Override
+    public boolean isPauseScreen() { return false; }
+}
