@@ -1,6 +1,6 @@
-# Mace Bot 0.2.0 — Minecraft 1.21.11 / Fabric
+# Fr4st Client 0.3.0 — Minecraft 1.21.11 / Fabric
 
-JDK 21. Build with Gradle 9.2+: `gradle build`; run the development client with `gradle runClient`. The GitHub Actions release workflow builds the remapped Fabric mod JAR when a `v*` tag is pushed.
+JDK 21 and Gradle 9.2. Build with `gradle clean build`; run the development client with `gradle runClient`. The GitHub Actions release workflow builds the remapped Fabric mod JAR when a `v*` tag is pushed.
 
 ## Autopilot
 
@@ -14,6 +14,8 @@ JDK 21. Build with Gradle 9.2+: `gradle build`; run the development client with 
 - Bounded adaptive positioning and reaction-delay adjustments based only on observed telemetry. Learning is disabled by the GUI toggle and can be tuned through `config/fr4st-ai.json`.
 - Optional arena-edge checks for profiles marked as arena-aware.
 - Persistent settings in `config/fr4st-ai.json`.
+- Named configuration snapshots with save/load/rename/duplicate/delete/reset and JSON import/export from the Profiles tab.
+- Aerial spear pull-out and a shared rocket/speed mace dive cycle, tuned by `strafe`, `diveHeight`, `runUp` and `boostCooldown` in `config/fr4st.json`.
 - Per-profile observed telemetry in `config/fr4st-performance.json`: aim alignment, preferred-range positioning, damage trade, engagements, target eliminations and player deaths.
 - ClickGUI controls for profile, personality, telemetry, adaptive learning, edge safety, reaction scale and aim lead.
 - HT1 Performance tab reports observed metrics and measured weakness hints; it does not claim a rank.
@@ -40,4 +42,4 @@ HT1 is a target, not a verified rank. Ratings remain `N/A` until observations ex
 
 ## Verification status
 
-The code changes have been committed, but compilation and runtime behaviour have not yet been verified in a Minecraft 1.21.11 environment. Run `gradle clean build` and test each profile in a controlled singleplayer world before relying on it. The release workflow will publish the remapped mod JAR only after a tag-triggered build succeeds.
+Build verification is performed by the Java 21 / Gradle 9.2 GitHub Actions workflow. Runtime behaviour still requires in-game validation in a Minecraft 1.21.11 world. The release workflow will publish the remapped mod JAR only after a tag-triggered build succeeds.
