@@ -7,6 +7,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
@@ -24,6 +25,7 @@ final class Advanced {
     private boolean diving;
     private boolean extending;
     private boolean diveBoosted;
+    private boolean restoreElytra;
     private SwordAutopilot.Weapon lastMode;
 
     Advanced(Config config) { this.config = config; }
@@ -31,7 +33,7 @@ final class Advanced {
     String run(Minecraft mc, LocalPlayer player, LivingEntity target, SwordAutopilot.Weapon mode) {
         if (!SwordAutopilot.authorised(mc) || player == null || target == null) return "singleplayer only";
         if (cooldown > 0) cooldown--;
-        if (mode != lastMode) { diving = false; extending = false; diveBoosted = false; lastMode = mode; }
+        if (mode != lastMode) { diving = false; extending = false; diveBoosted = false; restoreElytra = false; lastMode = mode; }
         fast = mode == SwordAutopilot.Weapon.SPEED_MACE;
         return switch (mode) {
             case CRYSTAL -> crystal(mc, player, target);
@@ -175,6 +177,10 @@ final class Advanced {
 
     /** Shared rocket-mace state machine; SPEED_MACE uses a shorter cycle. */
     private String maceDive(Minecraft mc, LocalPlayer player, LivingEntity target) {
+        if (restoreElytra) {
+            if (swapChestItem(mc, player, Items.ELYTRA)) restoreElytra = false;
+            else return "elytra not in hotbar";
+        }
         if (!player.getItemBySlot(EquipmentSlot.CHEST).is(Items.ELYTRA)) {
             if (!player.onGround()) return "need elytra equipped";
             if (select(player, Items.ELYTRA)) mc.gameMode.useItem(player, InteractionHand.MAIN_HAND);
@@ -226,6 +232,8 @@ final class Advanced {
         if (player.getDeltaMovement().y < 0
                 && mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit
                 && hit.getEntity() == target && player.getAttackStrengthScale(0) >= 0.5f) {
+            // Swap to a chestplate for the impact tick, then restore the elytra next tick.
+            if (swapChestItem(mc, player, null)) restoreElytra = true;
             mc.gameMode.attack(player, target);
             player.swing(InteractionHand.MAIN_HAND);
             cooldown = fast ? 5 : config.boostCooldown;
@@ -267,6 +275,23 @@ final class Advanced {
     private static boolean isChestplate(ItemStack stack) {
         var equippable = stack.get(DataComponents.EQUIPPABLE);
         return equippable != null && equippable.slot() == EquipmentSlot.CHEST && !stack.is(Items.ELYTRA);
+    }
+
+    /** Swaps the chest slot with a matching hotbar item using the inventory's SWAP action.
+     * A null wanted item means any chestplate. Returns false when no matching item is available.
+     */
+    private boolean swapChestItem(Minecraft mc, LocalPlayer player, Item wanted) {
+        if (wanted == null && isChestplate(player.getItemBySlot(EquipmentSlot.CHEST))) return true;
+        if (wanted != null && player.getItemBySlot(EquipmentSlot.CHEST).is(wanted)) return true;
+        for (int hotbar = 0; hotbar < 9; hotbar++) {
+            ItemStack candidate = player.getInventory().getItem(hotbar);
+            boolean match = wanted == null ? isChestplate(candidate) : candidate.is(wanted);
+            if (!match) continue;
+            mc.gameMode.handleInventoryMouseClick(player.inventoryMenu.containerId, 6, hotbar, ClickType.SWAP);
+            return wanted == null ? isChestplate(player.getItemBySlot(EquipmentSlot.CHEST))
+                    : player.getItemBySlot(EquipmentSlot.CHEST).is(wanted);
+        }
+        return false;
     }
 
     private String takeOff(Minecraft mc, LocalPlayer player, LivingEntity target) {
