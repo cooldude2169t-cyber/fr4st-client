@@ -13,7 +13,7 @@ import java.util.function.Supplier;
 public final class ClickGui extends Screen {
     private static final String[] TABS = {
             "Dashboard", "Bots", "Modules", "Bot Settings", "Profiles",
-            "Statistics", "Visuals", "Keybinds", "About"
+            "Statistics", "Kit Queue", "Visuals", "Keybinds", "About"
     };
     private static final int BG = 0xF20D0F14, SIDE = 0xFF12151C, CARD = 0xFF191D27,
             HOVER = 0xFF232938, ACCENT = 0xFF5CC8FF, TEXT = 0xFFF0F4FA, DIM = 0xFF7D879A;
@@ -56,7 +56,7 @@ public final class ClickGui extends Screen {
 
         switch (tab) {
             case "Dashboard" -> {
-                info(items, "Client version: 0.3.2");
+                info(items, "Client version: 0.3.3");
                 info(items, "Autopilot: " + (auto.enabled() ? "enabled" : "disabled"));
                 info(items, "Selected profile: " + settings.profile.label);
                 info(items, "Status: " + auto.status);
@@ -119,7 +119,7 @@ public final class ClickGui extends Screen {
                 info(items, "Eliminations: " + record.targetEliminations);
                 info(items, "Deaths: " + record.playerDeaths);
             }
-            case "Visuals" -> {
+            case "Kit Queue" -> {\n                KitTrainingQueue queue = KitTrainingQueue.load();\n                info(items, "Saved manual checklist — no bot/combat automation.");\n                info(items, "Current kit: " + queue.currentKit().label);\n                info(items, "Bot slot: " + (queue.botIndex + 1) + " of 3");\n                info(items, "Completed in this kit: " + queue.completedForCurrentKit() + " / 3");\n                item(items, () -> "Mark Bot " + (queue.botIndex + 1) + " reviewed", () -> false, queue::completeCurrentBot);\n                item(items, () -> "Next kit", () -> false, queue::selectNextKit);\n                item(items, () -> "Reset current kit progress", () -> false, queue::resetCurrentKit);\n            }\n            case "Visuals" -> {
                 item(items, () -> "HUD: " + onOff(settings.showHud), () -> settings.showHud,
                         () -> settings.showHud = !settings.showHud);
                 item(items, () -> "Compact HUD: " + onOff(settings.compactHud), () -> settings.compactHud,
@@ -150,7 +150,7 @@ public final class ClickGui extends Screen {
                 info(items, "Change bindings in Minecraft Controls.");
             }
             case "About" -> {
-                info(items, "Fr4st Client 0.3.1");
+                info(items, "Fr4st Client 0.3.3");
                 info(items, "Fabric client mod for local practice worlds.");
                 info(items, "Practice controls are restricted to worlds you host.");
                 info(items, "Configuration is saved in your Minecraft config folder.");
@@ -213,7 +213,7 @@ public final class ClickGui extends Screen {
         graphics.fill(x, y, x + w(), y + 2, ACCENT);
         graphics.drawString(font, "FR4ST", x + 10, y + 11, ACCENT, false);
         graphics.drawString(font, "CLIENT", x + 44, y + 11, TEXT, false);
-        graphics.drawString(font, "v0.3.1", x + w() - 40, y + 11, DIM, false);
+        graphics.drawString(font, "v0.3.3", x + w() - 40, y + 11, DIM, false);
         graphics.fill(x + 112, y + 29, x + w() - 8, y + 31, 0xFF293241);
         graphics.drawString(font, tab.toUpperCase(java.util.Locale.ROOT) + " / PRACTICE CONTROL",
                 x + 114, y + 39, DIM, false);
