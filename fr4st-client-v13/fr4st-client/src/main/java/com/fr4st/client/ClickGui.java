@@ -14,7 +14,7 @@ public final class ClickGui extends Screen {
     private long opened;
     private int scrollOffset;
 
-    private int panelWidth() { return Math.min(560, Math.max(280, width - 16)); }
+    private int panelWidth() { return Math.max(200, Math.min(560, width - 16)); }
     private int panelHeight() { return Math.min(370, Math.max(160, height - 16)); }
     private int contentWidth(int preferred) { return Math.max(90, Math.min(preferred, panelWidth() - 112)); }
     private int maxScroll() {
@@ -43,7 +43,7 @@ public final class ClickGui extends Screen {
     @Override
     protected void init() {
         if (opened == 0) opened = System.currentTimeMillis();
-        int y = top() + 28 - scrollOffset;
+        int y = top() + 28;
         for (String name : CATEGORIES) {
             addRenderableWidget(Button.builder(Component.literal(name), b -> {
                 category = name;
@@ -176,7 +176,8 @@ public final class ClickGui extends Screen {
         SwordAutopilot auto = autopilot();
         if (category.equals("HT1 Performance") && auto != null) {
             PerformanceTracker.Record r = auto.performance.get(auto.aiSettings.profile);
-            int tx = x + 100, ty = y + 142;
+            g.enableScissor(x + 94, y + 25, x + w - 4, y + h - 5);
+            int tx = x + 100, ty = y + 142 - scrollOffset;
             g.drawString(font, "Selected mode: " + auto.aiSettings.profile.label, tx, ty, 0xFF7FDBFF);
             g.drawString(font, "Observed combat index: " + (r.engagements == 0 ? "N/A" : r.observedCombatScore() + "/100"), tx, ty + 12, 0xFFFFFFFF);
             g.drawString(font, "Aim: " + (r.aimSamples == 0 ? "N/A" : r.aimScore() + "%"), tx, ty + 24, 0xFFFFFFFF);
@@ -201,6 +202,7 @@ public final class ClickGui extends Screen {
             }
             g.drawString(font, "Objective completion is not measured by this client.", tx, ty + 104, 0xFFFFAA00);
             g.drawString(font, "HT1 is a target, not a verified rank.", tx, ty + 116, 0xFF7FDBFF);
+            g.disableScissor();
         }
         if (minecraft.player != null && !category.equals("HT1 Performance")) {
             InventoryScreen.renderEntityInInventoryFollowsMouse(g, x + 330, y + 24, x + 410, y + 170,
