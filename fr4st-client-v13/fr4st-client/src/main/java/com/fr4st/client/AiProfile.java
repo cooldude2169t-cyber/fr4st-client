@@ -1,11 +1,13 @@
 package com.fr4st.client;
 
-/** Explicit per-ruleset profiles. Values are conservative starting policies, not HT1 claims. */
+/** Explicit practice profiles. Values are conservative starting policies, not skill guarantees. */
 public enum AiProfile {
+    ALL_ROUND_PVP("All-round PvP", SwordAutopilot.Weapon.MIXED, 3.2, false),
     MACE_PVP("Mace PvP", SwordAutopilot.Weapon.MACE, 3.2, false),
     SPEAR_PVP("Spear PvP", SwordAutopilot.Weapon.SPEAR, 4.0, false),
     SWORD_PVP("Sword PvP", SwordAutopilot.Weapon.SWORD, 2.8, false),
     AXE_PVP("Axe PvP", SwordAutopilot.Weapon.AXE, 2.8, false),
+    AXE_SHIELD_PVP("Axe + Shield PvP", SwordAutopilot.Weapon.AXE, 2.8, false),
     CRYSTAL_PVP("Crystal PvP", SwordAutopilot.Weapon.CRYSTAL, 3.5, false),
     ANCHOR_PVP("Anchor PvP", SwordAutopilot.Weapon.ANCHOR, 3.5, false),
     ELYTRA_PVP("Elytra PvP", SwordAutopilot.Weapon.ELYTRA, 12.0, false),
