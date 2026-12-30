@@ -25,6 +25,7 @@ final class Advanced {
     Advanced(Config config) { this.config = config; }
 
     String run(Minecraft mc, LocalPlayer player, LivingEntity target, SwordAutopilot.Weapon mode) {
+        if (!SwordAutopilot.authorised(mc) || player == null || target == null) return "singleplayer only";
         if (cooldown > 0) cooldown--;
         fast = mode == SwordAutopilot.Weapon.SPEED_MACE;
         return switch (mode) {
