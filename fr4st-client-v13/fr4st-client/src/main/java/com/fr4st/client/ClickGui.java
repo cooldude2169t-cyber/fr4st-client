@@ -66,6 +66,24 @@ public final class ClickGui extends Screen {
                     auto.aiSettings.save();
                     rebuildWidgets();
                 }).bounds(left() + 100, y, 210, 20).build());
+                y += 25;
+                addRenderableWidget(Button.builder(Component.literal("Adaptive learning: " + (auto.aiSettings.adaptiveLearning ? "ON" : "OFF")), b -> {
+                    auto.aiSettings.adaptiveLearning = !auto.aiSettings.adaptiveLearning;
+                    auto.aiSettings.save();
+                    rebuildWidgets();
+                }).bounds(left() + 100, y, 210, 20).build());
+                y += 25;
+                addRenderableWidget(Button.builder(Component.literal("Arena edge safety: " + (auto.aiSettings.edgeSafety ? "ON" : "OFF")), b -> {
+                    auto.aiSettings.edgeSafety = !auto.aiSettings.edgeSafety;
+                    auto.aiSettings.save();
+                    rebuildWidgets();
+                }).bounds(left() + 100, y, 210, 20).build());
+                y += 25;
+                addRenderableWidget(Button.builder(Component.literal("Aim lead: " + String.format("%.1f ticks", auto.aiSettings.aimLeadTicks)), b -> {
+                    auto.aiSettings.aimLeadTicks = auto.aiSettings.aimLeadTicks >= 5.0 ? 0.0 : auto.aiSettings.aimLeadTicks + 1.0;
+                    auto.aiSettings.save();
+                    rebuildWidgets();
+                }).bounds(left() + 100, y, 210, 20).build());
             }
         }
         for (Module module : modules) {
