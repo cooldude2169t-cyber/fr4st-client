@@ -32,7 +32,7 @@ jobs:
 
       - name: Build Fabric mod
         working-directory: fr4st-client-v13/fr4st-client
-        run: gradle build --no-daemon --build-cache --parallel
+        run: gradle clean build --no-daemon --build-cache --parallel
 
       - name: Upload mod JAR
         uses: actions/upload-artifact@v4
