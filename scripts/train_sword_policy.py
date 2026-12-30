@@ -147,13 +147,13 @@ def evaluate(policy, seeds):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", required=True)
-    parser.add_argument("--generations", type=int, default=1800)
+    parser.add_argument("--generations", type=int, default=300)
     parser.add_argument("--seed", type=int, default=20261230)
     args = parser.parse_args()
 
     rng = random.Random(args.seed)
     champion = new_policy()
-    seeds = [rng.randrange(1, 2**31) for _ in range(8)]
+    seeds = [rng.randrange(1, 2**31) for _ in range(4)]
     champion_score = evaluate(champion, seeds)
     scale = 0.035
     wins = 0
@@ -173,7 +173,7 @@ def main():
             seeds = [rng.randrange(1, 2**31) for _ in range(8)]
             champion_score = evaluate(champion, seeds)
 
-    champion["trainingEpisodes"] = max(1, args.generations) * 8
+    champion["trainingEpisodes"] = max(1, args.generations) * 4
     champion["trained"] = True
     champion["trainingScore"] = round(champion_score, 5)
     champion["challengerWins"] = wins
