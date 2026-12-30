@@ -86,6 +86,12 @@ public final class SwordAutopilot extends Module {
                         Math.abs(player.distanceTo(target) - aiSettings.profile.preferredRange) <= 1.25,
                         dealt, taken);
             }
+                // Long approaches are not spacing mistakes, so only analyse close fighting.
+                if (player.distanceTo(target) < 8) {
+                    performance.observe(aiSettings.profile,
+                            player.getLookAngle().dot(target.getBoundingBox().getCenter().subtract(player.getEyePosition()).normalize()) > 0.985,
+                            player.distanceTo(target) - aiSettings.profile.preferredRange, dealt, taken);
+                }
             if (target.isDeadOrDying()) {
                 stats.result(aiSettings.profile.name(), true);
                 if (aiSettings.trainingTelemetry) performance.result(aiSettings.profile, true);
@@ -126,7 +132,8 @@ public final class SwordAutopilot extends Module {
                         : (random.nextBoolean() ? 1 : -1);
                 if (style == Style.HT1_COUNTER && target.swinging) strafeDir = -strafeDir;
                 else if (style == Style.HT1_ORBIT && random.nextInt(8) == 0) strafeDir = -strafeDir;
-                else if (random.nextInt(style == Style.HT1_PRESSURE ? 8 : 5) == 0) strafeDir = -strafeDir;
+                else if (random.nextInt(adapts() && performance.get(aiSettings.profile).losingTrades()
+                        ? 3 : style == Style.HT1_PRESSURE ? 8 : 5) == 0) strafeDir = -strafeDir;
             } else {
                 strafeDir = random.nextInt(3) - 1;
             }
@@ -138,6 +145,7 @@ public final class SwordAutopilot extends Module {
                 case MIXED_SPECIALIST -> 0.35;
                 case AGGRESSIVE, DEFENSIVE -> 1.0;
             };
+            if (adapts() && performance.get(aiSettings.profile).weakAim()) precision *= 0.7;
             errorYaw = random.nextGaussian() * config.aimError * precision;
             errorPitch = random.nextGaussian() * config.aimError * precision * 0.5;
         }
@@ -315,24 +323,25 @@ public final class SwordAutopilot extends Module {
 
     private int reactionDelay() {
         double scale = aiSettings.reactionScale;
-        if (aiSettings.adaptiveLearning && aiSettings.personality == AiSettings.Personality.ADAPTIVE) {
+        if (adapts()) {
             PerformanceTracker.Record record = performance.get(aiSettings.profile);
-            if (record.aimSamples >= 40 && record.aimScore() < 55) scale *= 1.15;
-            else if (record.aimSamples >= 40 && record.aimScore() > 85) scale *= 0.9;
+            if (record.weakAim()) scale *= 1.15;
+            else if (record.ready() && record.recentAim > 0.85) scale *= 0.9;
         }
         return Math.max(1, Math.min(20, (int)Math.ceil((ht1 ? 3 : config.reactionTicks) * scale)));
     }
 
-    /** Small, bounded range adjustments learned only from observed samples. */
+    private boolean adapts() {
+        return aiSettings.adaptiveLearning && (aiSettings.personality == AiSettings.Personality.ADAPTIVE
+                || aiSettings.personality == AiSettings.Personality.HT1_COMPETITIVE);
+    }
+
+    /** Corrects spacing in the direction of the recent error; backs off a little when losing trades. */
     private double adaptiveRangeAdjustment() {
-        if (!aiSettings.adaptiveLearning || aiSettings.personality != AiSettings.Personality.ADAPTIVE)
-            return 0.0;
+        if (!adapts()) return 0.0;
         PerformanceTracker.Record record = performance.get(aiSettings.profile);
-        if (record.spacingSamples < 30) return 0.0;
-        double miss = 100.0 - record.positioningScore();
-        double trade = record.damageDealt + record.damageTaken == 0
-                ? 50.0 : record.damageTradeScore();
-        double adjustment = (miss > 45 ? 0.15 : -0.05) + (trade < 45 ? 0.15 : trade > 70 ? -0.05 : 0.0);
+        if (!record.ready()) return 0.0;
+        double adjustment = -0.25 * record.recentRangeError + (record.losingTrades() ? 0.15 : 0.0);
         return Mth.clamp(adjustment * aiSettings.learningRate / 0.15, -0.35, 0.35);
     }
 
