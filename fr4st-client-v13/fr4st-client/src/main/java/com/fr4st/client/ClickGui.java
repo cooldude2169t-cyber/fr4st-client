@@ -170,9 +170,10 @@ public final class ClickGui extends Screen {
             if (fill != 0) fillRoundedRect(g, bx, by, bw, bh, 5, fill);
             if (selected) fillRoundedRect(g, bx, by, 2, bh, 1, 0xFFFFFFFF);
             String text = originalMessages.getOrDefault(button, button.getMessage()).getString();
+            String visibleText = font.plainSubstrByWidth(text, Math.max(12, bw - 12));
             int textColor = selected ? 0xFFFFFFFF : hovered ? 0xFFE8EDF3 : nav ? 0xFFAAAAAA : 0xFFE8E8E8;
-            g.drawString(font, font.plainSubstrByWidth(text, Math.max(12, bw - 12)),
-                    bx + 7, by + (bh - 8) / 2, textColor, false);
+            int textX = bx + (bw - font.width(visibleText)) / 2;
+            g.drawString(font, visibleText, textX, by + (bh - 8) / 2, textColor, false);
         }
         g.disableScissor();
         g.drawString(font, "SCROLL", x + w - 44, y + h - 14, 0xFF858585, false);
@@ -229,26 +230,31 @@ public final class ClickGui extends Screen {
             SwordAutopilot devAuto = autopilot();
             if (devAuto != null) {
                 g.drawString(font, "Training: " + (devAuto.isContinuousTraining() ? "RUNNING" : "STOPPED"), dx, dy + 68, 0xFFCCCCCC, false);
-                g.drawString(font, "Training episodes: " + devAuto.neuralTrainingEpisodes(), dx, dy + 84, 0xFFCCCCCC, false);
+                g.drawString(font, "Episodes completed: " + devAuto.neuralTrainingEpisodes(), dx, dy + 84, 0xFFCCCCCC, false);
                 g.drawString(font, "Champion model: " + (devAuto.neuralPolicyTrained() ? "available" : "not trained"), dx, dy + 100, 0xFFCCCCCC, false);
                 g.drawString(font, font.plainSubstrByWidth("Live: " + devAuto.trainingSummary, Math.max(64, w - 144)), dx, dy + 116, 0xFFCCCCCC, false);
+                int barWidth = Math.max(64, w - 150);
+                fillRoundedRect(g, dx, dy + 136, barWidth, 6, 3, 0xFF303030);
+                int progressWidth = barWidth * devAuto.trainingBatchProgress() / 400;
+                if (progressWidth > 0) fillRoundedRect(g, dx, dy + 136, progressWidth, 6, 3, 0xFFE8E8E8);
             }
-            g.drawString(font, "Synthetic scenarios only; no live-player actions are run here.", dx, dy + 124, 0xFFAAAAAA, false);
+            g.drawString(font, font.plainSubstrByWidth("Synthetic scenarios only; no live-player actions run here.", Math.max(64, w - 144)), dx, dy + 154, 0xFFAAAAAA, false);
             {
                 String[] styles = {"PRESSURE", "ORBIT", "COUNTER", "ADAPTIVE", "MIXED"};
                 if (showAllTrainingBots) {
-                    int rowY = dy + 150 - (scrollOffset % 12);
+                    int rowY = dy + 180 - (scrollOffset % 12);
                     int firstRow = scrollOffset / 12;
-                    g.drawString(font, "ALL 400 SYNTHETIC TRAINING SCENARIOS", dx, dy + 140, 0xFFE6E6E6, false);
+                    g.drawString(font, "ALL 400 SYNTHETIC TRAINING SCENARIOS", dx, dy + 168, 0xFFE6E6E6, false);
                     for (int i = firstRow; i < 400 && rowY < y + h - 12; i++) {
-                        g.drawString(font, String.format("Training slot %03d  /  %s", i + 1, styles[i % styles.length]),
+                        String slot = String.format("Training slot %03d  /  %s", i + 1, styles[i % styles.length]);
+                        g.drawString(font, font.plainSubstrByWidth(slot, Math.max(64, w - 144)),
                                 dx, rowY, 0xFFBDBDBD, false);
                         rowY += 12;
                     }
                 } else {
-                    g.drawString(font, "BEST CHAMPION MODEL", dx, dy + 150, 0xFFE6E6E6, false);
-                    g.drawString(font, "One champion is retained and saved after evaluation.", dx, dy + 166, 0xFFBDBDBD, false);
-                    g.drawString(font, "The other 399 training slots remain part of the batch.", dx, dy + 182, 0xFFAAAAAA, false);
+                    g.drawString(font, "BEST CHAMPION MODEL", dx, dy + 180, 0xFFE6E6E6, false);
+                    g.drawString(font, font.plainSubstrByWidth("One champion is retained and saved after each batch.", Math.max(64, w - 144)), dx, dy + 196, 0xFFBDBDBD, false);
+                    g.drawString(font, font.plainSubstrByWidth("The other 399 slots are evaluated within that batch.", Math.max(64, w - 144)), dx, dy + 212, 0xFFAAAAAA, false);
                 }
             }
             g.disableScissor();
