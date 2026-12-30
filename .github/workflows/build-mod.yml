@@ -28,10 +28,11 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "9.2.0"
+          cache-disabled: false
 
       - name: Build Fabric mod
         working-directory: fr4st-client-v13/fr4st-client
-        run: gradle build --no-daemon
+        run: gradle build --no-daemon --build-cache --parallel
 
       - name: Upload mod JAR
         uses: actions/upload-artifact@v4
