@@ -136,7 +136,7 @@ final class Advanced {
                 }
             }
             if (mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit && hit.getEntity() == target
-                    && player.getAttackStrengthScale(0) >= 0.95f) {
+                    && player.getAttackStrengthScale(0) >= 0.5f) {
                 mc.gameMode.attack(player, target);
                 player.swing(InteractionHand.MAIN_HAND);
             }
@@ -199,6 +199,7 @@ final class Advanced {
             boost(mc, player);
             return "re-boosting";
         }
+        select(player, Items.MACE);
         return "lining up rocket dive";
     }
 
@@ -230,8 +231,10 @@ final class Advanced {
         }
         if (distance < 10 && height < 4) {
             look(player, player.position().add(player.getLookAngle().scale(8)).add(0, 7, 0));
+            select(player, Items.MACE);
             return "quick pull-up";
         }
+        select(player, Items.MACE);
         return "speed reposition";
     }
     private static boolean isChestplate(ItemStack stack) {
