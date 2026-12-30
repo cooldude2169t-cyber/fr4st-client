@@ -18,6 +18,8 @@ public final class Fr4stClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        NativeBridge.initialize();
+        if (NativeBridge.isLoaded()) LOG.info("{}", NativeBridge.buildInfo());
         Config config = Config.load();
         SwordAutopilot autopilot = new SwordAutopilot(config);
         KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("fr4st", "main"));
