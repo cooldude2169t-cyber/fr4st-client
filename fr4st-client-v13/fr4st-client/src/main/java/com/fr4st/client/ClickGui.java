@@ -165,13 +165,13 @@ public final class ClickGui extends Screen {
         int slide = Math.round((1 - t) * (1 - t) * 24);
         int x = left(), y = top() + slide, w = panelWidth(), h = panelHeight();
         g.fill(x - 5, y - 5, x + w + 5, y + h + 5, 0x70000000);
-        g.fill(x, y, x + w, y + h, 0xF009101A);
-        g.fill(x, y, x + w, y + 3, 0xFF55CFFF);
-        g.fill(x, y + 24, x + w, y + 25, 0xFF26394A);
-        g.fill(x + 1, y + 25, x + 88, y + h - 1, 0xFF0D1723);
-        g.fill(x + 88, y + 25, x + 89, y + h - 1, 0xFF26394A);
-        g.drawString(font, "FR4ST", x + 12, y + 8, 0xFF8DE4FF);
-        g.drawString(font, "CLIENT", x + 51, y + 8, 0xFF607B91);
+        g.fill(x, y, x + w, y + h, 0xD90A0A0A);
+        g.fill(x, y, x + w, y + 3, 0xE8FFFFFF);
+        g.fill(x, y + 24, x + w, y + 25, 0x66888888);
+        g.fill(x + 1, y + 25, x + 88, y + h - 1, 0xC9101010);
+        g.fill(x + 88, y + 25, x + 89, y + h - 1, 0x66888888);
+        g.drawString(font, "FR4ST", x + 12, y + 8, 0xFFFFFFFF);
+        g.drawString(font, "CLIENT", x + 51, y + 8, 0xFFAAAAAA);
         g.drawString(font, category.toUpperCase(), x + 101, y + 8, 0xFFE2EDF7);
         g.enableScissor(x + 3, y + 25, x + w - 3, y + h - 5);
         super.render(g, mouseX, mouseY, delta);
@@ -186,19 +186,19 @@ public final class ClickGui extends Screen {
             boolean hovered = mouseX >= bx && mouseX < bx + bw && mouseY >= by && mouseY < by + bh;
             boolean nav = bx < x + 90;
             boolean selected = nav && button.getMessage().getString().equals(category);
-            int fill = selected ? 0xFF17384A : hovered ? 0xFF1B2B3B : nav ? 0xFF111C29 : 0xFF121E2B;
-            int edge = selected || hovered ? 0xFF55CFFF : 0xFF26394A;
+            int fill = selected ? 0xD9363636 : hovered ? 0xD92A2A2A : nav ? 0xD9141414 : 0xD91B1B1B;
+            int edge = selected || hovered ? 0xE8FFFFFF : 0x66888888;
             g.fill(bx, by, bx + bw, by + bh, fill);
             g.fill(bx, by, bx + 2, by + bh, edge);
-            g.fill(bx, by, bx + bw, by + 1, 0xFF304457);
-            g.fill(bx, by + bh - 1, bx + bw, by + bh, 0xFF0A111B);
+            g.fill(bx, by, bx + bw, by + 1, 0x88777777);
+            g.fill(bx, by + bh - 1, bx + bw, by + bh, 0xAA050505);
             String text = button.getMessage().getString();
-            int textColor = selected ? 0xFF8DE4FF : hovered ? 0xFFFFFFFF : 0xFFD0DCE8;
+            int textColor = selected ? 0xFFFFFFFF : hovered ? 0xFFFFFFFF : 0xFFE6E6E6;
             g.drawString(font, font.plainSubstrByWidth(text, Math.max(12, bw - 12)),
                     bx + 7, by + (bh - 8) / 2, textColor);
         }
         g.disableScissor();
-        g.drawString(font, "SCROLL", x + w - 44, y + h - 14, 0xFF71889A);
+        g.drawString(font, "SCROLL", x + w - 44, y + h - 14, 0xFF999999);
         SwordAutopilot auto = autopilot();
         if (category.equals("HT1 Performance") && auto != null) {
             PerformanceTracker.Record r = auto.performance.get(auto.aiSettings.profile);
@@ -206,7 +206,7 @@ public final class ClickGui extends Screen {
             int maxTextWidth = Math.max(64, w - 116);
             g.enableScissor(x + 94, y + 25, x + w - 4, y + h - 5);
             int ty = y + 220 - scrollOffset;
-            g.drawString(font, font.plainSubstrByWidth("Selected mode: " + auto.aiSettings.profile.label, maxTextWidth), tx, ty, 0xFF7FDBFF);
+            g.drawString(font, font.plainSubstrByWidth("Selected mode: " + auto.aiSettings.profile.label, maxTextWidth), tx, ty, 0xFFFFFFFF);
             g.drawString(font, font.plainSubstrByWidth("Observed combat index: " + (r.engagements == 0 ? "N/A" : r.observedCombatScore() + "/100"), maxTextWidth), tx, ty + 12, 0xFFFFFFFF);
             g.drawString(font, font.plainSubstrByWidth("Aim: " + (r.aimSamples == 0 ? "N/A" : r.aimScore() + "%"), maxTextWidth), tx, ty + 24, 0xFFFFFFFF);
             g.drawString(font, font.plainSubstrByWidth("Position: " + (r.spacingSamples == 0 ? "N/A" : r.positioningScore() + "%"), maxTextWidth), tx, ty + 36, 0xFFFFFFFF);
@@ -218,10 +218,10 @@ public final class ClickGui extends Screen {
                     : r.spacingSamples > 0 && r.positioningScore() < 60 ? "Weakness: positioning"
                     : r.damageDealt + r.damageTaken > 0 && r.damageTradeScore() < 50 ? "Weakness: damage trade"
                     : "No measured weakness threshold crossed";
-            g.drawString(font, font.plainSubstrByWidth(weakness, maxTextWidth), tx, ty + 84, 0xFFFFAA00);
-            g.drawString(font, "Objective completion is not measured by this client.", tx, ty + 96, 0xFFFFAA00);
-            g.drawString(font, "HT1 is a target, not a verified rank.", tx, ty + 108, 0xFF7FDBFF);
-            g.drawString(font, "Per-mode observed combat indices", tx, ty + 128, 0xFF7FDBFF);
+            g.drawString(font, font.plainSubstrByWidth(weakness, maxTextWidth), tx, ty + 84, 0xFFCCCCCC);
+            g.drawString(font, "Objective completion is not measured by this client.", tx, ty + 96, 0xFFCCCCCC);
+            g.drawString(font, "HT1 is a target, not a verified rank.", tx, ty + 108, 0xFFFFFFFF);
+            g.drawString(font, "Per-mode observed combat indices", tx, ty + 128, 0xFFFFFFFF);
             AiProfile[] profiles = AiProfile.values();
             for (int i = 0; i < profiles.length; i++) {
                 AiProfile profile = profiles[i];
