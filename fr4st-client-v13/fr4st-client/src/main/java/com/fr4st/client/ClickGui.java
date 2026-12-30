@@ -170,12 +170,12 @@ public final class ClickGui extends Screen {
         float t = Math.min(1, (System.currentTimeMillis() - opened) / 180f);
         int slide = Math.round((1 - t) * (1 - t) * 24);
         int x = left(), y = top() + slide, w = panelWidth(), h = panelHeight();
-        g.fill(x - 5, y - 5, x + w + 5, y + h + 5, 0x70000000, false);
-        g.fill(x, y, x + w, y + h, 0xD90A0A0A, false);
-        g.fill(x, y, x + w, y + 3, 0xE8FFFFFF, false);
-        g.fill(x, y + 24, x + w, y + 25, 0x66888888, false);
-        g.fill(x + 1, y + 25, x + 88, y + h - 1, 0xC9101010, false);
-        g.fill(x + 88, y + 25, x + 89, y + h - 1, 0x66888888, false);
+        g.fill(x - 5, y - 5, x + w + 5, y + h + 5, 0x70000000);
+        g.fill(x, y, x + w, y + h, 0xD90A0A0A);
+        g.fill(x, y, x + w, y + 3, 0xE8FFFFFF);
+        g.fill(x, y + 24, x + w, y + 25, 0x66888888);
+        g.fill(x + 1, y + 25, x + 88, y + h - 1, 0xC9101010);
+        g.fill(x + 88, y + 25, x + 89, y + h - 1, 0x66888888);
         g.drawString(font, "FR4ST", x + 12, y + 8, 0xFFFFFFFF, false);
         g.drawString(font, "CLIENT", x + 51, y + 8, 0xFFAAAAAA, false);
         g.drawString(font, category.toUpperCase(), x + 101, y + 8, 0xFFE2EDF7, false);
@@ -196,8 +196,8 @@ public final class ClickGui extends Screen {
             int edge = selected || hovered ? 0xE8FFFFFF : 0x66888888;
             g.fill(bx, by, bx + bw, by + bh, fill);
             g.fill(bx, by, bx + 2, by + bh, edge);
-            g.fill(bx, by, bx + bw, by + 1, 0x88777777, false);
-            g.fill(bx, by + bh - 1, bx + bw, by + bh, 0xAA050505, false);
+            g.fill(bx, by, bx + bw, by + 1, 0x88777777);
+            g.fill(bx, by + bh - 1, bx + bw, by + bh, 0xAA050505);
             String text = button.getMessage().getString();
             int textColor = selected ? 0xFFFFFFFF : hovered ? 0xFFFFFFFF : 0xFFE6E6E6;
             g.drawString(font, font.plainSubstrByWidth(text, Math.max(12, bw - 12)),
