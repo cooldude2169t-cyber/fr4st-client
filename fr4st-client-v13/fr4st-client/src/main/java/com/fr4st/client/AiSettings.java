@@ -21,6 +21,8 @@ public final class AiSettings {
     public boolean trainingTelemetry = true;
     public boolean adaptiveLearning = true;
     public boolean edgeSafety = true;
+    /** Experimental: lets the synthetic-trained network replace the sword combat logic. */
+    public boolean neuralSword = false;
     /** Multiplier for the configured reaction delay; clamped to 0.5..2.0. */
     public double reactionScale = 1.0;
     /** Maximum lead time used for moving-target aim prediction. */
