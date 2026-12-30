@@ -188,7 +188,7 @@ final class Advanced {
             if (height > 3 && player.getDeltaMovement().y < 0) {
                 if (!select(player, Items.MACE)) return "no mace in hotbar";
                 if (mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit && hit.getEntity() == target
-                        && player.getAttackStrengthScale(0) >= 0.95f) {
+                        && player.getAttackStrengthScale(0) >= 0.5f) {
                     mc.gameMode.attack(player, target);
                     player.swing(InteractionHand.MAIN_HAND);
                 }
@@ -217,7 +217,7 @@ final class Advanced {
             look(player, target.getBoundingBox().getCenter());
             if (!select(player, Items.MACE)) return "no mace in hotbar";
             if (mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit && hit.getEntity() == target
-                    && player.getAttackStrengthScale(0) >= 0.95f) {
+                    && player.getAttackStrengthScale(0) >= 0.5f) {
                 mc.gameMode.attack(player, target);
                 player.swing(InteractionHand.MAIN_HAND);
                 cooldown = 5;
