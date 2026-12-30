@@ -207,9 +207,28 @@ public final class ClickGui extends Screen {
             if (entry.length > 3) {
                 Choice choice = (Choice) entry[3];
                 add(cx, cy, cardW, 28, () -> choice.label() + ": " + choice.selected().get() + "  v",
-                        () -> false, () -> openChoice = new OpenChoice(choice, cx, cy, cardW), false);
+                        () -> false, () -> {
+                            openChoice = new OpenChoice(choice, cx, cy, cardW);
+                            rebuildWidgets();
+                        }, false);
             } else {
                 add(cx, cy, cardW, 28, title, (BooleanSupplier) entry[1], (Runnable) entry[2], false);
+            }
+        }
+        if (openChoice != null) {
+            OpenChoice open = openChoice;
+            int popupY = open.y() + 28;
+            int popupH = open.choice().options().size() * 20;
+            if (popupY + popupH > top() + h() - 5) popupY = open.y() - popupH;
+            final int optionY = popupY;
+            for (int i = 0; i < open.choice().options().size(); i++) {
+                final int index = i;
+                addRenderableWidget(Button.builder(Component.literal(open.choice().options().get(i)), b -> {
+                    open.choice().choose().accept(index);
+                    openChoice = null;
+                    if (auto != null) auto.aiSettings.save();
+                    rebuildWidgets();
+                }).bounds(open.x(), optionY + i * 20, open.width(), 20).build());
             }
         }
     }
@@ -226,8 +245,8 @@ public final class ClickGui extends Screen {
 
     private static void choice(List<Object[]> list, String label, List<String> options,
                                Supplier<String> selected, IntConsumer choose) {
-        list.add(new Object[] {() -> label, () -> false, (Runnable) () -> {},
-                new Choice(label, options, selected, choose)});
+        list.add(new Object[] {(Supplier<String>) () -> label, (BooleanSupplier) () -> false,
+                (Runnable) () -> {}, new Choice(label, options, selected, choose)});
     }
 
     private static void item(List<Object[]> list, Supplier<String> title,
@@ -305,30 +324,6 @@ public final class ClickGui extends Screen {
                         selected ? ACCENT : TEXT, false);
             }
         }
-    }
-
-    @Override public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (openChoice != null && button == 0) {
-            OpenChoice open = openChoice;
-            int popupY = open.y() + 28;
-            int popupH = open.choice().options().size() * 20;
-            if (popupY + popupH > top() + h() - 5) popupY = open.y() - popupH;
-            if (mouseX >= open.x() && mouseX < open.x() + open.width()
-                    && mouseY >= popupY && mouseY < popupY + popupH) {
-                int index = (int) ((mouseY - popupY) / 20);
-                if (index >= 0 && index < open.choice().options().size()) {
-                    open.choice().choose().accept(index);
-                    openChoice = null;
-                    SwordAutopilot auto = autopilot();
-                    if (auto != null) auto.aiSettings.save();
-                    rebuildWidgets();
-                }
-                return true;
-            }
-            openChoice = null;
-            rebuildWidgets();
-        }
-        return super.mouseClicked(mouseX, mouseY, button);
     }
 
     @Override public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
