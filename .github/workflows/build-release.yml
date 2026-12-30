@@ -1,4 +1,4 @@
-name: Build and release FR4ST
+name: Build and release Mace Bot
 
 on:
   push:
@@ -34,8 +34,8 @@ jobs:
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: fr4st-client-jar
-          path: fr4st-client-v13/fr4st-client/build/libs/fr4st-client-*.jar
+          name: mace-bot-jar
+          path: fr4st-client-v13/fr4st-client/build/libs/mace-bot-*.jar
           if-no-files-found: error
 
       - name: Publish GitHub release
@@ -43,4 +43,4 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
-          files: fr4st-client-v13/fr4st-client/build/libs/fr4st-client-0.2.0.jar
+          files: fr4st-client-v13/fr4st-client/build/libs/mace-bot-*.jar
