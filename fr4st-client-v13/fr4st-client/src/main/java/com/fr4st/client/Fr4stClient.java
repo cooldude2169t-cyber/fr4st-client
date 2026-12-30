@@ -71,7 +71,6 @@ public final class Fr4stClient implements ClientModInitializer {
                 }
             }
             while (stop.consumeClick()) autopilot.setEnabled(false);
-            }
             if (autopilot.enabled()) autopilot.tick(mc);
         });
 
