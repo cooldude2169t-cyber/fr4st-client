@@ -1,31 +1,35 @@
 # FR4ST Client 0.2.0 — Minecraft 1.21.11 / Fabric
 
-JDK 21. Build with Gradle 9.2+: `gradle build`; run the development client with `gradle runClient`. The project does not include a Gradle wrapper.
+JDK 21. Build with Gradle 9.2+: `gradle build`; run the development client with `gradle runClient`. The GitHub Actions release workflow builds the remapped Fabric mod JAR when a `v*` tag is pushed.
 
-## Autopilot additions
+## Autopilot
 
-- Added 20 selectable ruleset profiles in `AiProfile`, each with an explicit weapon controller and preferred combat range.
-- Added seven persistent personality choices and saved AI settings in `config/fr4st-ai.json`.
-- Added observed combat telemetry in `config/fr4st-performance.json`: aim alignment, preferred-range positioning, damage trade, engagements, target eliminations and player deaths.
-- Added the HT1 Performance ClickGUI tab with selected-mode metrics, per-profile observed combat indices, sample counts, and threshold-based weakness hints.
-- Target selection now scores distance, player-vs-mob priority, crosshair alignment, target health, and target retention.
+- 20 selectable ruleset profiles, each with a weapon controller and preferred engagement range.
+- Seven selectable personalities, including an adaptive profile.
+- Moving-target prediction with a configurable, clamped lead-time setting.
+- Bounded adaptive positioning and reaction-delay adjustments based only on observed telemetry. Learning is disabled by the GUI toggle and can be tuned through `config/fr4st-ai.json`.
+- Optional arena-edge checks for profiles marked as arena-aware.
+- Persistent settings in `config/fr4st-ai.json`.
+- Per-profile observed telemetry in `config/fr4st-performance.json`: aim alignment, preferred-range positioning, damage trade, engagements, target eliminations and player deaths.
+- ClickGUI controls for profile, personality, telemetry, adaptive learning, edge safety, reaction scale and aim lead.
+- HT1 Performance tab reports observed metrics and measured weakness hints; it does not claim a rank.
 
-## Important coverage boundaries
+## Important boundaries
+
+The autopilot is intentionally restricted to singleplayer-hosted worlds. It does not automate public multiplayer servers, bypass server protections, or provide anti-cheat evasion.
 
 HT1 is a target, not a verified rank. Ratings remain `N/A` until observations exist; no synthetic results are inserted.
 
-Profiles are selectable, but this client does not have server-side ruleset detection or objective APIs. BedWars, SkyWars, Bridge, KitPvP, SMP and custom-kit objective/economy/build logic is therefore not implemented merely by selecting a profile. Objective completion is explicitly unmeasured. Crystal, anchor, elytra, spear, mace and other combat handlers remain client-side heuristics and require controlled in-game validation.
-
-The autopilot's existing authorization check permits only a singleplayer-hosted world. No multiplayer-server capability is claimed.
+Profiles are starting policies, not proof of complete gamemode support. This client does not have server-side ruleset detection or objective APIs. BedWars, SkyWars, Bridge, KitPvP, SMP and custom-kit objective/economy/build logic is not implemented merely by selecting a profile. Objective completion is explicitly unmeasured. Crystal, anchor, elytra, spear, mace and other specialist handlers remain client-side heuristics and need controlled in-game validation.
 
 ## Controls and data
 
 - `K`: toggle autopilot; `End`: stop.
 - `Right Shift`: ClickGUI.
-- `config/fr4st-ai.json`: profile, personality, telemetry and reaction scale.
+- `config/fr4st-ai.json`: profile, personality, telemetry, adaptive-learning controls, aim lead and reaction scale.
 - `config/fr4st-performance.json`: observed per-profile metrics.
 - `config/fr4st-stats.json`: legacy weapon-level combat statistics.
 
 ## Verification status
 
-Not compiled or run in this environment: Gradle is not installed, and the archive contains no Gradle wrapper. Runtime behavior and the 1.21.11 mapping/API compatibility remain unverified. Test each ruleset in a controlled world before relying on the controller.
+The code changes have been committed, but compilation and runtime behaviour have not yet been verified in a Minecraft 1.21.11 environment. Run `gradle clean build` and test each profile in a controlled singleplayer world before relying on it. The release workflow will publish the remapped mod JAR only after a tag-triggered build succeeds.
