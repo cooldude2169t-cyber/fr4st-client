@@ -243,8 +243,6 @@ public final class ClickGui extends Screen {
             }
             g.disableScissor();
         }
-    }
-
         if (category.equals("Diagnostics")) {
             int enabledCount = 0;
             for (Module module : modules) if (module.enabled()) enabledCount++;
@@ -256,6 +254,8 @@ public final class ClickGui extends Screen {
             g.drawString(font, "Diagnostics are read-only.", x + 126, y + 196, 0xFFAAAAAA, false);
             g.disableScissor();
         }
+    }
+
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         int next = Math.max(0, Math.min(maxScroll(), scrollOffset - (int) Math.signum(scrollY) * 24));
