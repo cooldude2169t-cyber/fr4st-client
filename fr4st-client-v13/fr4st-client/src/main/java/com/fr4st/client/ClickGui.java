@@ -56,7 +56,7 @@ public final class ClickGui extends Screen {
 
         switch (tab) {
             case "Dashboard" -> {
-                info(items, "Client version: 0.3.1");
+                info(items, "Client version: 0.3.2");
                 info(items, "Autopilot: " + (auto.enabled() ? "enabled" : "disabled"));
                 info(items, "Selected profile: " + settings.profile.label);
                 info(items, "Status: " + auto.status);
