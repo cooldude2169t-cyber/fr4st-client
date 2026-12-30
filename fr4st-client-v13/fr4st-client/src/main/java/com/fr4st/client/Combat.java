@@ -7,7 +7,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Monster;
-import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.ItemStack;
@@ -52,7 +52,7 @@ public final class Combat {
             float bestYaw = 0;
             double best = config.aimAssistFov;
             for (var entity : mc.level.entitiesForRendering()) {
-                if (!(entity instanceof Zombie) || entity == player) continue;
+                if (!(entity.getType() == EntityType.ZOMBIE) || entity == player) continue;
                 if (!entity.isAlive() || entity.isInvisible() || player.distanceTo(entity) > 5
                         || !player.hasLineOfSight(entity)) continue;
                 var d = entity.position().subtract(player.position());
@@ -75,7 +75,7 @@ public final class Combat {
         public void tick(Minecraft mc) {
             budget = Math.min(1, budget + Mth.clamp(config.clicksPerSecond, 1, 20) / 20.0);
             if (mc.screen != null || !mc.options.keyAttack.isDown() || budget < 1) return;
-            if (mc.hitResult instanceof EntityHitResult hit && hit.getEntity() instanceof Zombie) {
+            if (mc.hitResult instanceof EntityHitResult hit && hit.getEntity().getType() == EntityType.ZOMBIE) {
                 mc.gameMode.attack(mc.player, hit.getEntity());
                 mc.player.swing(InteractionHand.MAIN_HAND);
                 budget -= 1;
