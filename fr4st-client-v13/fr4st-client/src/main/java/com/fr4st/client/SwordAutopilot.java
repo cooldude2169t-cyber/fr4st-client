@@ -95,10 +95,25 @@ public final class SwordAutopilot extends Module {
         if (reaction > 0) { reaction--; release(mc); status = "reacting"; return; }
 
         if (--strafeTicks <= 0) {
-            strafeTicks = 8 + random.nextInt(14);
-            strafeDir = random.nextInt(3) - 1;
+            boolean competitive = ht1 || aiSettings.personality == AiSettings.Personality.HT1_COMPETITIVE;
+            strafeTicks = competitive ? 6 + random.nextInt(7) : 8 + random.nextInt(14);
+            if (competitive && target != null) {
+                // Prefer a continuous lateral lane; occasionally reverse to avoid a perfectly
+                // predictable orbit. This is a practice-style movement pattern, not rank emulation.
+                double yaw = Math.toRadians(player.getYRot());
+                Vec3 forward = new Vec3(-Math.sin(yaw), 0, Math.cos(yaw));
+                Vec3 side = new Vec3(forward.z, 0, -forward.x);
+                double targetLateral = target.getDeltaMovement().dot(side);
+                strafeDir = Math.abs(targetLateral) > 0.025
+                        ? (targetLateral > 0 ? -1 : 1)
+                        : (random.nextBoolean() ? 1 : -1);
+                if (random.nextInt(5) == 0) strafeDir = -strafeDir;
+            } else {
+                strafeDir = random.nextInt(3) - 1;
+            }
             double precision = switch (aiSettings.personality) {
-                case MECHANICAL, HT1_COMPETITIVE -> 0.2;
+                case MECHANICAL -> 0.2;
+                case HT1_COMPETITIVE -> 0.28;
                 case TACTICAL -> 0.45;
                 case ADAPTIVE -> 0.6;
                 case MIXED_SPECIALIST -> 0.35;
@@ -144,8 +159,12 @@ public final class SwordAutopilot extends Module {
                 + (ht1 && opponentRecovery == 0 && player.getAttackStrengthScale(0) < 0.9f ? 0.7 : 0);
         mc.options.keyUp.setDown(!retreat && distance > hold);
         mc.options.keyDown.setDown(retreat || distance < hold - 0.8);
-        mc.options.keyLeft.setDown(distance < 5 && strafeDir < 0);
-        mc.options.keyRight.setDown(distance < 5 && strafeDir > 0);
+        boolean competitiveMovement = ht1 || aiSettings.personality == AiSettings.Personality.HT1_COMPETITIVE;
+        mc.options.keyLeft.setDown(distance < 5.5 && strafeDir < 0);
+        mc.options.keyRight.setDown(distance < 5.5 && strafeDir > 0);
+        if (competitiveMovement && distance > 3.4 && distance < 6.0) {
+            mc.options.keyUp.setDown(!retreat && distance > hold - 0.25);
+        }
         if (aiSettings.edgeSafety && aiSettings.profile.arenaAwareness) {
             double yaw = Math.toRadians(player.getYRot());
             Vec3 ahead = new Vec3(-Math.sin(yaw), 0, Math.cos(yaw));
@@ -239,10 +258,11 @@ public final class SwordAutopilot extends Module {
         float charge = player.getAttackStrengthScale(0);
         if (tapTicks > 0) {
             tapTicks--;
+            // Brief sprint reset after a confirmed hit to preserve controlled spacing.
             mc.options.keyUp.setDown(false);
             mc.options.keySprint.setDown(false);
         }
-        if (player.onGround() && distance < 3.2 && charge > 0.6f && charge < 0.85f) {
+        if (player.onGround() && distance < 3.2 && charge > 0.68f && charge < 0.9f) {
             mc.options.keyJump.setDown(true);
         }
         boolean falling = !player.onGround() && player.getDeltaMovement().y < 0;
