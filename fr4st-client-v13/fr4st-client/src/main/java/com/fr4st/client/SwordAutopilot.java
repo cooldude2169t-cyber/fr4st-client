@@ -29,6 +29,7 @@ public final class SwordAutopilot extends Module {
     private int reaction, strafeTicks, strafeDir = 1;
     private double errorYaw, errorPitch;
     public String status = "idle";
+    public String trainingSummary = "Not run yet";
     public enum Weapon { SWORD, MACE, SPEAR, AXE, BOXING, SUMO, UHC, MIXED, CRYSTAL, ANCHOR, RANGED, ELYTRA, SPEAR_ELYTRA, ROCKET_MACE, SPEED_MACE }
     public Weapon weapon = Weapon.SWORD;
     private int windCooldown, tapTicks;
@@ -252,15 +253,18 @@ public final class SwordAutopilot extends Module {
     /** Run offline mirror-tournament learning only in a private, locally hosted world. */
     public String trainNeuralPolicy(int episodes) {
         Minecraft mc = Minecraft.getInstance();
-        if (!authorised(mc) || mc.player == null || mc.level == null)
-            return "training blocked: private singleplayer world required";
+        // Deterministic local simulation only; no world entities, servers, or live players are accessed.
         if (weapon != Weapon.SWORD)
             return "select the Sword Bot profile before training";
         SwordSelfPlayTrainer.Result result = neuralTrainer.train(neuralPolicy, episodes);
-        status = "neural training complete";
-        return "trained " + result.episodes() + " mirrored zombie scenarios; challenger wins "
-                + result.challengerWins() + "; mean reward " + String.format(java.util.Locale.ROOT, "%.2f", result.meanReward());
+        status = "offline neural training complete";
+        trainingSummary = result.episodes() + " episodes | " + result.challengerWins()
+                + " challenger wins | mean score " + String.format(java.util.Locale.ROOT, "%.2f", result.meanReward());
+        return "offline training: " + trainingSummary;
     }
+
+    public long neuralTrainingEpisodes() { return neuralPolicy.trainingEpisodes(); }
+    public boolean neuralPolicyTrained() { return neuralPolicy.isTrained(); }
 
     private int reactionDelay() {
         double scale = aiSettings.reactionScale;
