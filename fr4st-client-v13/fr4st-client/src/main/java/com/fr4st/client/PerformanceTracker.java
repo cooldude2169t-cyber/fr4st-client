@@ -14,6 +14,23 @@ public final class PerformanceTracker {
         public long aimSamples, spacingSamples, engagements;
         public double aimAligned, inPreferredRange, damageDealt, damageTaken;
         public int targetEliminations, playerDeaths;
+        // Recent-fight averages, so old sessions fade out of the analysis.
+        public long recentSamples;
+        public double recentAim, recentRangeError, recentDealt, recentTaken;
+        private static final double ALPHA = 0.005;
+
+        void observe(boolean aligned, double rangeError, double dealt, double taken) {
+            double a = recentSamples++ == 0 ? 1 : Math.max(ALPHA, 1.0 / recentSamples);
+            recentAim += a * ((aligned ? 1 : 0) - recentAim);
+            recentRangeError += a * (rangeError - recentRangeError);
+            recentDealt = recentDealt * (1 - ALPHA) + dealt;
+            recentTaken = recentTaken * (1 - ALPHA) + taken;
+        }
+        public boolean ready() { return recentSamples >= 100; }
+        public boolean weakAim() { return ready() && recentAim < 0.55; }
+        public boolean losingTrades() {
+            return ready() && recentTaken > 0 && recentDealt / (recentDealt + recentTaken) < 0.45;
+        }
 
         public int aimScore() { return percent(aimAligned, aimSamples); }
         public int positioningScore() { return percent(inPreferredRange, spacingSamples); }
@@ -53,6 +70,10 @@ public final class PerformanceTracker {
         r.spacingSamples++; if (positioned) r.inPreferredRange++;
         r.damageDealt += Math.max(0, dealt); r.damageTaken += Math.max(0, taken);
         if (r.aimSamples % 100 == 0) save();
+    }
+    /** rangeError is actual minus preferred distance, in blocks. */
+    public void observe(AiProfile profile, boolean aligned, double rangeError, double dealt, double taken) {
+        get(profile).observe(aligned, rangeError, Math.max(0, dealt), Math.max(0, taken));
     }
     public void engagement(AiProfile profile) { get(profile).engagements++; save(); }
     public void result(AiProfile profile, boolean targetEliminated) {
