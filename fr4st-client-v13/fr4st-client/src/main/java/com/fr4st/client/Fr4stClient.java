@@ -23,7 +23,6 @@ public final class Fr4stClient implements ClientModInitializer {
         KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("fr4st", "main"));
         KeyMapping toggle = key("key.fr4st.autopilot", GLFW.GLFW_KEY_K, category);
         KeyMapping stop = key("key.fr4st.stop", GLFW.GLFW_KEY_END, category);
-        KeyMapping trainSword = key("key.fr4st.train_sword", GLFW.GLFW_KEY_N, category);
 
         var modules = java.util.List.of(
                 new Esp(config), new Combat.AutoTotem(), new Combat.AimAssist(config),
@@ -54,7 +53,6 @@ public final class Fr4stClient implements ClientModInitializer {
                 if (!allowed) module.setEnabled(false);
                 else if (module.enabled() && !(module instanceof Macros && autopilot.enabled())) module.tick(mc);
             }
-            autopilot.tickOfflineTraining();
         });
 
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("fr4st", "modules"), (graphics, delta) -> {
@@ -73,23 +71,21 @@ public final class Fr4stClient implements ClientModInitializer {
                 }
             }
             while (stop.consumeClick()) autopilot.setEnabled(false);
-            while (trainSword.consumeClick()) {
-                boolean running = autopilot.toggleContinuousTraining();
-                if (mc.player != null) {
-                    mc.player.displayClientMessage(Component.literal(
-                            "Fr4st: " + autopilot.trainingSummary
-                                    + (running ? " | press N to stop" : "")), true);
-                }
             }
             if (autopilot.enabled()) autopilot.tick(mc);
         });
 
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("fr4st", "hud"), (graphics, delta) -> {
             Minecraft mc = Minecraft.getInstance();
-            if (mc.player == null) return;
-            graphics.drawString(mc.font, "FR4ST | " + mc.getFps() + " FPS", 4, 4, 0xFF7FDBFF);
-            if (autopilot.enabled()) {
-                graphics.drawString(mc.font, "Autopilot: " + autopilot.status, 4, 16, 0xFFFFFFFF);
+            if (mc.player == null || !autopilot.aiSettings.showHud) return;
+            var settings = autopilot.aiSettings;
+            String title = settings.compactHud ? "FR4ST " + mc.getFps() + " FPS" : "FR4ST CLIENT | " + mc.getFps() + " FPS";
+            int x = settings.hudRight ? mc.getWindow().getGuiScaledWidth() - mc.font.width(title) - 5 : 4;
+            graphics.drawString(mc.font, title, x, 4, 0xFF7FDBFF);
+            if (settings.showBotStatus && autopilot.enabled()) {
+                String line = "Autopilot: " + autopilot.status;
+                int statusX = settings.hudRight ? mc.getWindow().getGuiScaledWidth() - mc.font.width(line) - 5 : 4;
+                graphics.drawString(mc.font, line, statusX, 16, 0xFFFFFFFF);
             }
         });
     }
