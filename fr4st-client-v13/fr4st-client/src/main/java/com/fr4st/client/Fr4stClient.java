@@ -75,7 +75,7 @@ public final class Fr4stClient implements ClientModInitializer {
             while (trainSword.consumeClick()) {
                 if (SwordAutopilot.authorised(mc) && mc.player != null && mc.level != null) {
                     mc.player.displayClientMessage(Component.literal(
-                            "Fr4st: " + autopilot.trainNeuralPolicy(48)), true);
+                            "Fr4st: " + autopilot.trainNeuralPolicy(350)), true);
                 } else if (mc.player != null) {
                     mc.player.displayClientMessage(Component.literal(
                             "Fr4st: neural training requires a private world you host"), true);
