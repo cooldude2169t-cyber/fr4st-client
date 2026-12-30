@@ -206,7 +206,7 @@ public final class ClickGui extends Screen {
             boolean hovered = mouseX >= bx && mouseX < bx + bw && mouseY >= by && mouseY < by + bh;
             boolean nav = bx < x + 90;
             boolean selected = nav && button.getMessage().getString().equals(category);
-            int fill = selected ? 0xB8323232 : hovered ? 0x702A2A2A : nav ? 0x00141414 : 0x701B1B1B;
+            int fill = selected ? 0xFF323232 : hovered ? 0xFF2A2A2A : nav ? 0xFF141414 : 0xFF1B1B1B;
             g.fill(bx, by, bx + bw, by + bh, fill);
             if (selected) g.fill(bx, by, bx + 2, by + bh, 0xFFB8C4D0);
             String text = button.getMessage().getString();
