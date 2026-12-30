@@ -1,4 +1,4 @@
-name: Build Minecraft mod
+name: Build Fr4st Dev build
 
 on:
   workflow_dispatch:
@@ -37,7 +37,7 @@ jobs:
       - name: Upload mod JAR
         uses: actions/upload-artifact@v4
         with:
-          name: fr4st-client-jar
+          name: fr4st-dev-jar
           path: |
             fr4st-client-v13/fr4st-client/build/libs/*.jar
             !fr4st-client-v13/fr4st-client/build/libs/*-sources.jar
