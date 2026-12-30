@@ -61,8 +61,47 @@ public final class SwordAutopilot extends Module {
         return server != null && !server.isPublished();
     }
 
+    private boolean clutched;
+
     @Override
     public void tick(Minecraft mc) {
+        fight(mc);
+        if (enabled() && authorised(mc) && mc.screen == null && mc.player != null) {
+            jumpReset(mc, mc.player);
+            waterClutch(mc, mc.player);
+        }
+    }
+
+    /** Jump on the tick a hit lands to cut the knockback taken. */
+    private void jumpReset(Minecraft mc, LocalPlayer player) {
+        if (player.hurtTime >= 9 && player.onGround()) mc.options.keyJump.setDown(true);
+    }
+
+    /** Places water just before a hard landing, then scoops it back up. */
+    private void waterClutch(Minecraft mc, LocalPlayer player) {
+        if (clutched && player.isInWater()) {
+            if (select(player, st -> st.is(Items.BUCKET))) {
+                player.setXRot(90);
+                mc.gameMode.useItem(player, InteractionHand.MAIN_HAND);
+            }
+            clutched = false;
+            return;
+        }
+        if (player.onGround() || player.isFallFlying() || player.fallDistance <= 4
+                || player.getDeltaMovement().y > -0.5) return;
+        for (int down = 1; down <= 3; down++) {
+            var below = net.minecraft.core.BlockPos.containing(player.position().add(0, -down, 0));
+            if (mc.level.getBlockState(below).isAir()) continue;
+            if (select(player, st -> st.is(Items.WATER_BUCKET))) {
+                player.setXRot(90);
+                mc.gameMode.useItem(player, InteractionHand.MAIN_HAND);
+                clutched = true;
+            }
+            return;
+        }
+    }
+
+    private void fight(Minecraft mc) {
         LocalPlayer player = mc.player;
         if (player != null && !player.isAlive() && target != null) {
             stats.result(aiSettings.profile.name(), false);
@@ -414,7 +453,9 @@ public final class SwordAutopilot extends Module {
             mc.options.keySprint.setDown(false);
             player.setSprinting(false);
         }
-        boolean block = charge < 0.6f && distance < 3.5 && player.getOffhandItem().is(Items.SHIELD);
+        // Also raise the shield against an incoming swing while our own hit is still charging.
+        boolean block = (charge < 0.6f || target.swinging && charge < 0.9f)
+                && distance < 3.5 && player.getOffhandItem().is(Items.SHIELD);
         mc.options.keyUse.setDown(block);
         if (charge >= 0.95f && !player.isUsingItem() && (player.onGround() || falling && !stillSprinting)
                 && mc.hitResult instanceof EntityHitResult hit && hit.getEntity() == target) {
@@ -455,6 +496,11 @@ public final class SwordAutopilot extends Module {
         mc.options.keyRight.setDown(distance < 5.0 && strafeDir > 0);
         mc.options.keySprint.setDown(approaching && !tooClose);
         status = tooClose ? "repositioning" : "axe";
+        if (target.isBlocking()) {
+            status = "breaking shield";
+            attack(mc, player, 0.0f);
+            return;
+        }
         combo(mc, player, distance);
     }
 
@@ -559,7 +605,13 @@ public final class SwordAutopilot extends Module {
         if (heightMode && player.onGround() && distance < 5 && player.getDeltaMovement().y <= 0)
             mc.options.keyJump.setDown(true);
         status = falling ? "mace smash window" : countering ? "mace counter spacing" : "mace positioning";
-        if (falling && distance < 4.8) attack(mc, player, 0.5f);
+        if (falling && distance < 4.8 && target.isBlocking() && select(player, st -> st.is(ItemTags.AXES))) {
+            status = "stun slam";
+            attack(mc, player, 0.0f);
+            return;
+        }
+        // Swapping slots resets the cooldown, so a real smash does not wait for charge.
+        if (falling && distance < 4.8) attack(mc, player, player.fallDistance > 1.5 ? 0.0f : 0.5f);
         else if (technique == AiSettings.MaceTechnique.HT1 && !player.onGround()
                 && player.getDeltaMovement().y < 0 && player.fallDistance > 0.8f
                 && distance < 4.8) attack(mc, player, 0.5f);
