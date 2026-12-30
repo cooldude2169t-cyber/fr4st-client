@@ -158,7 +158,7 @@ def main():
     scale = 0.035
     wins = 0
 
-    for generation in range(max(1, min(args.generations, 5000))):
+    for generation in range(max(1, min(args.generations, 1000))):
         challenger = mutate(champion, rng, scale)
         # Both policy copies face identical zombie-only scenario seeds.
         challenger_score = evaluate(challenger, seeds)
@@ -170,7 +170,7 @@ def main():
         else:
             scale = min(0.08, scale * 1.001)
         if (generation + 1) % 100 == 0:
-            seeds = [rng.randrange(1, 2**31) for _ in range(8)]
+            seeds = [rng.randrange(1, 2**31) for _ in range(4)]
             champion_score = evaluate(champion, seeds)
 
     champion["trainingEpisodes"] = max(1, args.generations) * 4
