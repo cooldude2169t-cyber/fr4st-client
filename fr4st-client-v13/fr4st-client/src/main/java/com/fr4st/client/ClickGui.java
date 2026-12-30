@@ -12,7 +12,6 @@ public final class ClickGui extends Screen {
     private final List<Module> modules;
     private long opened;
     private int scrollOffset;
-    private boolean showTrainingGuide;
     private boolean showNeuralNetwork = false;
 
     private int panelWidth() { return Math.max(280, Math.min(660, width - 24)); }
@@ -71,12 +70,6 @@ public final class ClickGui extends Screen {
                     rebuildWidgets();
                 }).bounds(left() + 122, y, contentWidth(230), 20).build());
                 y += 25;
-                addRenderableWidget(Button.builder(Component.literal("Training guide: " + (showTrainingGuide ? "SHOWN" : "HIDDEN")), b -> {
-                    showTrainingGuide = !showTrainingGuide;
-                    rebuildWidgets();
-                }).bounds(left() + 122, y, contentWidth(230), 20).build());
-                y += 25;
-
             }
         }
         if (category.equals("Training")) {
@@ -130,8 +123,8 @@ public final class ClickGui extends Screen {
         if (category.equals("Overview")) {
             int enabledCount = 0;
             for (Module module : modules) if (module.enabled()) enabledCount++;
-            g.drawString(font, "FR4ST CONTROL CENTRE", x + 126, y + 104, 0xFFFFFFFF, false);
-            g.drawString(font, "Bot-focused tools and offline model training", x + 126, y + 122, 0xFFAAAAAA, false);
+            g.drawString(font, "CLIENT OVERVIEW", x + 126, y + 104, 0xFFFFFFFF, false);
+            g.drawString(font, "Offline model training and client status", x + 126, y + 122, 0xFFAAAAAA, false);
             g.drawString(font, "Session: " + (minecraft.player != null && minecraft.level != null ? "world loaded" : "menu / disconnected"), x + 126, y + 158, 0xFFCCCCCC, false);
             g.drawString(font, "Registered components: " + modules.size(), x + 126, y + 178, 0xFFCCCCCC, false);
             g.drawString(font, "Active components: " + enabledCount, x + 126, y + 194, 0xFFCCCCCC, false);
@@ -141,7 +134,7 @@ public final class ClickGui extends Screen {
                 g.drawString(font, "Training episodes: " + overviewAuto.neuralTrainingEpisodes(), x + 126, y + 238, 0xFFCCCCCC, false);
             }
         }
-        g.drawString(font, "MODULES  /  BOT TOOLS", x + 126, y + 62, 0xFF858585, false);
+        g.drawString(font, "CLIENT  /  CONTROL PANEL", x + 126, y + 62, 0xFF858585, false);
         g.enableScissor(x + 4, y + 36, x + w - 4, y + h - 5);
         // Suppress vanilla button labels while rendering widgets. Labels are drawn once
         // below using the custom minimalist style; drawing both creates a dark doubled glyph.
@@ -207,14 +200,6 @@ public final class ClickGui extends Screen {
             g.drawString(font, "Saved model: BEST CHAMPION ONLY", tx, ty + 164, 0xFFFFFFFF, false);
             g.drawString(font, font.plainSubstrByWidth("Candidates are evaluated internally; only the champion is saved/displayed.", maxTextWidth),
                     tx, ty + 176, 0xFFCCCCCC, false);
-            if (showTrainingGuide) {
-                g.drawString(font, "TRAINING GUIDE", tx, ty + 196, 0xFFFFFFFF, false);
-                g.drawString(font, "1. Select the Sword profile.", tx, ty + 208, 0xFFCCCCCC, false);
-                g.drawString(font, "2. Run 400 offline synthetic episodes per batch.", tx, ty + 220, 0xFFCCCCCC, false);
-                g.drawString(font, "3. The champion is kept when it scores best.", tx, ty + 232, 0xFFCCCCCC, false);
-                g.drawString(font, "4. Check episode count and last-run score above.", tx, ty + 244, 0xFFCCCCCC, false);
-                g.drawString(font, "Training uses synthetic sparring, not live entities.", tx, ty + 256, 0xFFCCCCCC, false);
-            }
             g.disableScissor();
         }
         if (category.equals("Training")) {
@@ -223,7 +208,7 @@ public final class ClickGui extends Screen {
             int enabled = 0;
             for (Module module : modules) if (module.enabled()) enabled++;
             g.enableScissor(x + 120, y + 76, x + w - 8, y + h - 8);
-            g.drawString(font, "OFFLINE BOT TRAINING", dx, dy, 0xFFFFFFFF, false);
+            g.drawString(font, "TRAINING OVERVIEW", dx, dy, 0xFFFFFFFF, false);
             g.drawString(font, "Client session: " + (minecraft.player != null && minecraft.level != null ? "world loaded" : "menu / disconnected"), dx, dy + 20, 0xFFCCCCCC, false);
             g.drawString(font, "Loaded modules: " + modules.size(), dx, dy + 36, 0xFFCCCCCC, false);
             g.drawString(font, "Enabled modules: " + enabled, dx, dy + 52, 0xFFCCCCCC, false);
@@ -241,7 +226,8 @@ public final class ClickGui extends Screen {
             g.drawString(font, font.plainSubstrByWidth("Synthetic scenarios only; no live-player actions run here.", Math.max(64, w - 144)), dx, dy + 154, 0xFFAAAAAA, false);
             if (showNeuralNetwork) {
                 int networkY = dy + 174 - scrollOffset;
-                int[] layerX = {dx, dx + 104, dx + 232, dx + 360};
+                int available = Math.max(120, w - 156);
+                int[] layerX = {dx, dx + available / 3, dx + (available * 2) / 3, dx + available};
                 int[] layerSizes = {8, 32, 32, 6};
                 String[] layerNames = {"INPUT", "HIDDEN 1", "HIDDEN 2", "OUTPUT"};
                 String[] layerTypes = {"8 FEATURES", "32 ReLU", "32 ReLU", "6 ACTIONS"};
@@ -250,9 +236,9 @@ public final class ClickGui extends Screen {
                     g.drawString(font, layerTypes[layer], layerX[layer], networkY + 12, 0xFFAAAAAA, false);
                     for (int node = 0; node < layerSizes[layer]; node++) {
                         int columns = layer == 1 || layer == 2 ? 4 : 1;
-                        int nodeX = layerX[layer] + (columns == 4 ? (node % columns) * 9 : 12);
+                        int nodeX = layerX[layer] + (columns == 4 ? (node % columns) * 7 : 5);
                         int nodeY = networkY + 30 + (columns == 4 ? (node / columns) * 9 : node * 9);
-                        fillRoundedRect(g, nodeX, nodeY, 6, 6, 3, layer == 3 ? 0xFFE8E8E8 : 0xFF858585);
+                        fillRoundedRect(g, nodeX, nodeY, 5, 5, 2, layer == 3 ? 0xFFE8E8E8 : 0xFF858585);
                     }
                 }
                 g.drawString(font, "8 → 32 → 32 → 6", dx, networkY + 112, 0xFFFFFFFF, false);
@@ -262,8 +248,8 @@ public final class ClickGui extends Screen {
                 g.drawString(font, "Live weights are stored locally in the model file.", dx,
                         networkY + 160, 0xFFAAAAAA, false);
             } else {
-                g.drawString(font, "NEURAL NETWORK VIEW HIDDEN", dx, dy + 180, 0xFFE6E6E6, false);
-                g.drawString(font, "Use the toggle above to display the network architecture.", dx,
+                g.drawString(font, "NEURAL NETWORK", dx, dy + 180, 0xFFE6E6E6, false);
+                g.drawString(font, "Turn on the network toggle above to inspect its layout.", dx,
                         dy + 196, 0xFFAAAAAA, false);
             }
             g.disableScissor();
