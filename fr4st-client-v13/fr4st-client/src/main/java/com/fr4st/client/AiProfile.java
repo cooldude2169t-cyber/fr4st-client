@@ -1,6 +1,6 @@
 package com.fr4st.client;
 
-/** Explicit practice profiles. Values are conservative starting policies, not skill guarantees. */
+/** Explicit practice profiles. Values are starting policies, not skill guarantees. */
 public enum AiProfile {
     ALL_ROUND_PVP("All-round Bot", SwordAutopilot.Weapon.MIXED, 3.2, false),
     MACE_PVP("Mace Bot", SwordAutopilot.Weapon.MACE, 3.2, false),
@@ -44,5 +44,19 @@ public enum AiProfile {
         this.weapon = weapon;
         this.preferredRange = preferredRange;
         this.arenaAwareness = arenaAwareness;
+    }
+
+    public String description() {
+        return switch (this) {
+            case SWORD_DEFENSE -> "Patient sword spacing with defensive repositioning.";
+            case SWORD_PRESSURE -> "Closer sword spacing with steady forward pressure.";
+            case MACE_COUNTER -> "Waits for openings and manages mace engagement distance.";
+            case SPEAR_REACH -> "Maintains spear range and controls approach distance.";
+            case AXE_CONTROL -> "Uses axe range and defensive timing against shield users.";
+            case BOXING_FOOTWORK -> "Uses lateral movement and measured fist-range entries.";
+            case SUMO_EDGE -> "Prioritizes arena awareness and avoiding unsafe edges.";
+            case UHC_SURVIVAL -> "Balances engagement with recovery and survival decisions.";
+            default -> "General " + label.toLowerCase(java.util.Locale.ROOT) + " practice profile.";
+        };
     }
 }
