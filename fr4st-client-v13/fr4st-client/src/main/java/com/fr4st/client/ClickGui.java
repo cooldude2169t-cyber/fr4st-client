@@ -212,12 +212,9 @@ public final class ClickGui extends Screen {
             boolean hovered = mouseX >= bx && mouseX < bx + bw && mouseY >= by && mouseY < by + bh;
             boolean nav = bx < x + 90;
             boolean selected = nav && button.getMessage().getString().equals(category);
-            int fill = selected ? 0xD9363636 : hovered ? 0xD92A2A2A : nav ? 0xD9141414 : 0xD91B1B1B;
-            int edge = selected || hovered ? 0xE8FFFFFF : 0x66888888;
+            int fill = selected ? 0xB8323232 : hovered ? 0x702A2A2A : nav ? 0x00141414 : 0x701B1B1B;
             g.fill(bx, by, bx + bw, by + bh, fill);
-            g.fill(bx, by, bx + 2, by + bh, edge);
-            g.fill(bx, by, bx + bw, by + 1, 0x88777777);
-            g.fill(bx, by + bh - 1, bx + bw, by + bh, 0xAA050505);
+            if (selected) g.fill(bx, by, bx + 2, by + bh, 0xFFB8C4D0);
             String text = button.getMessage().getString();
             int textColor = selected ? 0xFFFFFFFF : hovered ? 0xFFFFFFFF : 0xFFE6E6E6;
             g.drawString(font, font.plainSubstrByWidth(text, Math.max(12, bw - 12)),
@@ -282,6 +279,24 @@ public final class ClickGui extends Screen {
                 g.drawString(font, font.plainSubstrByWidth("Last training run: " + devAuto.trainingSummary, Math.max(64, w - 116)), dx, dy + 100, 0xFFCCCCCC, false);
             }
             g.drawString(font, "Diagnostics are read-only; no gameplay actions are run here.", dx, dy + 124, 0xFFAAAAAA, false);
+            if (showTrainingBots) {
+                int rowY = dy + 150 - (showAllTrainingBots ? scrollOffset % 12 : 0);
+                int firstRow = showAllTrainingBots ? scrollOffset / 12 : 0;
+                int count = showAllTrainingBots ? 400 : 1;
+                String[] styles = {"PRESSURE", "ORBIT", "COUNTER", "ADAPTIVE", "MIXED"};
+                g.drawString(font, "SYNTHETIC TRAINING SCENARIO PREVIEWS", dx, dy + 140, 0xFFE6E6E6, false);
+                for (int i = firstRow; i < count && rowY < y + h - 12; i++) {
+                    g.drawString(font, String.format("Preview %03d  /  %s", i + 1, styles[i % styles.length]),
+                            dx, rowY, 0xFFBDBDBD, false);
+                    rowY += 12;
+                }
+                if (!showAllTrainingBots) {
+                    g.drawString(font, "One preview shown. Toggle count to view all 400 scenarios.",
+                            dx, dy + 164, 0xFF999999, false);
+                }
+            } else {
+                g.drawString(font, "Training scenario previews are hidden.", dx, dy + 150, 0xFF999999, false);
+            }
             g.disableScissor();
         }
         if (minecraft.player != null && !category.equals("Configure") && !category.equals("Dev")) {
