@@ -6,6 +6,7 @@ on:
     paths:
       - "fr4st-client-v13/fr4st-client/**"
       - ".github/workflows/build-mod.yml"
+      - ".github/workflows/build-mod.yml"
 
 permissions:
   contents: read
@@ -41,5 +42,32 @@ jobs:
           path: |
             fr4st-client-v13/fr4st-client/build/libs/*.jar
             !fr4st-client-v13/fr4st-client/build/libs/*-sources.jar
+          if-no-files-found: error
+          retention-days: 14
+
+  build-native-windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21 (JNI headers)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Configure native library
+        run: cmake -S fr4st-client-v13/fr4st-client -B fr4st-client-v13/fr4st-client/build-native -A x64
+
+      - name: Build Windows x64 DLL
+        run: cmake --build fr4st-client-v13/fr4st-client/build-native --config Release
+
+      - name: Upload native DLL
+        uses: actions/upload-artifact@v4
+        with:
+          name: fr4st-native-windows-x64
+          path: fr4st-client-v13/fr4st-client/build-native/Release/Fr4stNative.dll
           if-no-files-found: error
           retention-days: 14
