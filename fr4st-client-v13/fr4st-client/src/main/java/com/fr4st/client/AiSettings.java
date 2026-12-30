@@ -1,6 +1,8 @@
 package com.fr4st.client;
 
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import net.fabricmc.loader.api.FabricLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -25,7 +27,13 @@ public final class AiSettings {
     public static AiSettings load() {
         try {
             if (Files.exists(FILE)) {
-                AiSettings value = new GsonBuilder().create().fromJson(Files.readString(FILE), AiSettings.class);
+                String jsonText = Files.readString(FILE);
+                JsonObject json = JsonParser.parseString(jsonText).getAsJsonObject();
+                // Migrate the retired standalone Elytra profile to the closest new aerial-mace profile.
+                if (json.has("profile") && "ELYTRA_PVP".equals(json.get("profile").getAsString())) {
+                    json.addProperty("profile", AiProfile.ROCKET_MACE_PVP.name());
+                }
+                AiSettings value = new GsonBuilder().create().fromJson(json, AiSettings.class);
                 if (value != null) {
                     if (value.profile == null) value.profile = AiProfile.SWORD_PVP;
                     if (value.personality == null) value.personality = Personality.ADAPTIVE;
