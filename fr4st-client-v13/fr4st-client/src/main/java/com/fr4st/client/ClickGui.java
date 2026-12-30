@@ -107,6 +107,23 @@ public final class ClickGui extends Screen {
                     b.setMessage(Component.literal("Weapon: " + auto.weapon));
                 }).bounds(left() + 94, y, 140, 20).build());
                 y += 24;
+                if (auto.aiSettings.profile.weapon == SwordAutopilot.Weapon.MACE) {
+                    addRenderableWidget(Button.builder(Component.literal("Mace technique: " + auto.aiSettings.maceTechnique), b -> {
+                        var all = AiSettings.MaceTechnique.values();
+                        auto.aiSettings.maceTechnique = all[(auto.aiSettings.maceTechnique.ordinal() + 1) % all.length];
+                        auto.aiSettings.save();
+                        b.setMessage(Component.literal("Mace technique: " + auto.aiSettings.maceTechnique));
+                    }).bounds(left() + 94, y, 190, 20).build());
+                    y += 24;
+                } else if (auto.aiSettings.profile.weapon == SwordAutopilot.Weapon.SPEAR) {
+                    addRenderableWidget(Button.builder(Component.literal("Spear technique: " + auto.aiSettings.spearTechnique), b -> {
+                        var all = AiSettings.SpearTechnique.values();
+                        auto.aiSettings.spearTechnique = all[(auto.aiSettings.spearTechnique.ordinal() + 1) % all.length];
+                        auto.aiSettings.save();
+                        b.setMessage(Component.literal("Spear technique: " + auto.aiSettings.spearTechnique));
+                    }).bounds(left() + 94, y, 190, 20).build());
+                    y += 24;
+                }
                 addRenderableWidget(Button.builder(Component.literal(skill(auto)), b -> {
                     auto.ht1 = !auto.ht1;
                     b.setMessage(Component.literal(skill(auto)));
