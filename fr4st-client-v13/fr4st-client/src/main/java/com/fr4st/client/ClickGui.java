@@ -14,8 +14,8 @@ public final class ClickGui extends Screen {
     private int scrollOffset;
     private boolean showNeuralNetwork = false;
 
-    private int panelWidth() { return Math.max(280, Math.min(660, width - 24)); }
-    private int panelHeight() { return Math.min(440, Math.max(200, height - 24)); }
+    private int panelWidth() { return Math.max(1, Math.min(660, width - 24)); }
+    private int panelHeight() { return Math.max(1, Math.min(440, height - 24)); }
     private int contentWidth(int preferred) { return Math.max(80, Math.min(preferred, panelWidth() - 146)); }
     private int maxScroll() {
         return switch (category) {
@@ -105,10 +105,9 @@ public final class ClickGui extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
-        // Ease-out slide on open.
-        float t = Math.min(1, (System.currentTimeMillis() - opened) / 180f);
-        int slide = Math.round((1 - t) * (1 - t) * 24);
-        int x = left(), y = top() + slide, w = panelWidth(), h = panelHeight();
+        // Keep the panel and its widgets on the same fixed screen-space anchor.
+        // Animating only the panel made controls appear to drift during opening.
+        int x = left(), y = top(), w = panelWidth(), h = panelHeight();
         g.fill(x - 5, y - 5, x + w + 5, y + h + 5, 0x70000000);
         fillRoundedRect(g, x, y, w, h, 9, 0xFF111111);
         fillRoundedRect(g, x, y, w, 2, 8, 0xFFE8E8E8);
@@ -169,7 +168,9 @@ public final class ClickGui extends Screen {
             g.drawString(font, visibleText, textX, by + (bh - 8) / 2, textColor, false);
         }
         g.disableScissor();
+        g.enableScissor(x + 4, y + 36, x + w - 4, y + h - 5);
         g.drawString(font, "SCROLL", x + w - 44, y + h - 14, 0xFF858585, false);
+        g.disableScissor();
         SwordAutopilot auto = autopilot();
         if (category.equals("Bot Lab") && auto != null) {
             PerformanceTracker.Record r = auto.performance.get(auto.aiSettings.profile);
@@ -204,7 +205,7 @@ public final class ClickGui extends Screen {
         }
         if (category.equals("Training")) {
             int dx = x + 126;
-            int dy = y + 108;
+            int dy = y + 108 - scrollOffset;
             int enabled = 0;
             for (Module module : modules) if (module.enabled()) enabled++;
             g.enableScissor(x + 120, y + 76, x + w - 8, y + h - 8);
@@ -225,7 +226,7 @@ public final class ClickGui extends Screen {
             }
             g.drawString(font, font.plainSubstrByWidth("Synthetic scenarios only; no live-player actions run here.", Math.max(64, w - 144)), dx, dy + 154, 0xFFAAAAAA, false);
             if (showNeuralNetwork) {
-                int networkY = dy + 174 - scrollOffset;
+                int networkY = dy + 174;
                 int available = Math.max(120, w - 156);
                 int[] layerX = {dx, dx + available / 3, dx + (available * 2) / 3, dx + available};
                 int[] layerSizes = {8, 32, 32, 6};
