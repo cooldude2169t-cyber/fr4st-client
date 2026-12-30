@@ -7,7 +7,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** Persistent AI choices and bounded training controls. */
+/** Persistent AI choices and bounded practice controls. */
 public final class AiSettings {
     public enum Personality { AGGRESSIVE, DEFENSIVE, TACTICAL, ADAPTIVE, MECHANICAL, MIXED_SPECIALIST, HT1_COMPETITIVE }
     public enum MaceTechnique { WIND_CHARGE, SMASH_CHAIN, HEIGHT_CONTROL, COUNTER, HT1 }
@@ -21,17 +21,20 @@ public final class AiSettings {
     public boolean trainingTelemetry = true;
     public boolean adaptiveLearning = true;
     public boolean edgeSafety = true;
-    /** Experimental: lets the synthetic-trained network replace the sword combat logic. */
     public boolean neuralSword = false;
-    /** Multiplier for the configured reaction delay; clamped to 0.5..2.0. */
     public double reactionScale = 1.0;
-    /** Maximum lead time used for moving-target aim prediction. */
     public double aimLeadTicks = 3.0;
-    /** How strongly measured positioning performance may adjust preferred range. */
     public double learningRate = 0.15;
-    /** Optional presentation and practice controls. */
+
+    // HUD, layout and presentation preferences.
     public boolean compactHud = true;
     public boolean showBotStatus = true;
+    public boolean showHud = true;
+    public boolean hudRight = false;
+    public boolean animations = true;
+    public boolean compactGui = false;
+    public boolean lightTheme = false;
+    public String accent = "blue";
     public boolean showTrainingStats = true;
     public boolean variedPractice = true;
 
@@ -40,7 +43,6 @@ public final class AiSettings {
             if (Files.exists(FILE)) {
                 String jsonText = Files.readString(FILE);
                 JsonObject json = JsonParser.parseString(jsonText).getAsJsonObject();
-                // Migrate the retired standalone Elytra profile to the closest new aerial-mace profile.
                 if (json.has("profile") && "ELYTRA_PVP".equals(json.get("profile").getAsString())) {
                     json.addProperty("profile", AiProfile.ROCKET_MACE_PVP.name());
                 }
@@ -50,6 +52,7 @@ public final class AiSettings {
                     if (value.personality == null) value.personality = Personality.HT1_COMPETITIVE;
                     if (value.maceTechnique == null) value.maceTechnique = MaceTechnique.HT1;
                     if (value.spearTechnique == null) value.spearTechnique = SpearTechnique.HT1;
+                    if (value.accent == null || value.accent.isBlank()) value.accent = "blue";
                     if (!Double.isFinite(value.reactionScale)) value.reactionScale = 1.0;
                     if (!Double.isFinite(value.aimLeadTicks)) value.aimLeadTicks = 3.0;
                     if (!Double.isFinite(value.learningRate)) value.learningRate = 0.15;
