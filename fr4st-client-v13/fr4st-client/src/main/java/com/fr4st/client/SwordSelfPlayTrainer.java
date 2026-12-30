@@ -13,26 +13,31 @@ public final class SwordSelfPlayTrainer {
     private enum OpponentStyle { PRESSURE, ORBIT, COUNTER, ADAPTIVE, MIXED }
 
     public Result train(SwordNeuralPolicy champion, int requestedEpisodes) {
-        int episodes = Math.max(2, Math.min(500, requestedEpisodes));
+        int episodes = Math.max(300, Math.min(400, requestedEpisodes));
         int challengerWins = 0;
         double totalReward = 0;
         Random seeds = new Random(0x5A17B07L);
 
         for (int i = 0; i < episodes; i++) {
             long seed = seeds.nextLong();
+            SwordNeuralPolicy incumbent = champion.copy();
             SwordNeuralPolicy challenger = champion.copy();
             challenger.perturb(new Random(seed ^ 0xC0FFEE), 0.018);
 
             OpponentStyle style = OpponentStyle.values()[i % OpponentStyle.values().length];
-            Episode incumbentRun = simulate(champion, new Random(seed), seed, style);
+            Episode incumbentRun = simulate(incumbent, new Random(seed), seed, style);
             Episode challengerRun = simulate(challenger, new Random(seed ^ 0x9E3779B97F4A7C15L), seed, style);
-            champion.trainEpisode(incumbentRun.states, incumbentRun.actions, incumbentRun.rewards, 0.0008);
+            incumbent.trainEpisode(incumbentRun.states, incumbentRun.actions, incumbentRun.rewards, 0.0008);
             challenger.trainEpisode(challengerRun.states, challengerRun.actions, challengerRun.rewards, 0.0008);
 
             totalReward += Math.max(incumbentRun.score, challengerRun.score);
+            // Elitist selection: replace the saved champion only when the challenger
+            // beats the incumbent on the same deterministic scenario.
             if (challengerRun.score > incumbentRun.score) {
                 champion.copyFrom(challenger);
                 challengerWins++;
+            } else {
+                champion.copyFrom(incumbent);
             }
         }
         champion.save();
