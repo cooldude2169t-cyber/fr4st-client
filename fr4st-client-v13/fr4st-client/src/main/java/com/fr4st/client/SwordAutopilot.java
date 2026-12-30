@@ -50,11 +50,10 @@ public final class SwordAutopilot extends Module {
         applyPersonality();
     }
 
-    /** Only worlds hosted by this client. Never remote servers. */
+    /** Only integrated worlds hosted by this client, including worlds opened to LAN. Never remote dedicated servers. */
     public static boolean authorised(Minecraft mc) {
         if (mc == null || mc.player == null || mc.level == null) return false;
-        var server = mc.getSingleplayerServer();
-        return server != null && !server.isPublished();
+        return mc.getSingleplayerServer() != null;
     }
 
     @Override
@@ -266,7 +265,7 @@ public final class SwordAutopilot extends Module {
                 || weapon == Weapon.ROCKET_MACE || weapon == Weapon.SPEED_MACE ? 64 : 24;
         for (var entity : mc.level.entitiesForRendering()) {
             if (!(entity instanceof LivingEntity living) || living == player) continue;
-            // Private, unpublished singleplayer worlds can contain local Carpet fake players,
+            // Locally hosted singleplayer/LAN worlds can contain local Carpet fake players,
             // modded test mobs, and ragdoll implementations that extend LivingEntity.
             // Non-living display/physics entities are intentionally not combat targets.
             if (!living.isAlive() || living.isSpectator() || living.isInvisible()) continue;
@@ -401,7 +400,7 @@ public final class SwordAutopilot extends Module {
     private void attack(Minecraft mc, LocalPlayer player) { attack(mc, player, 0.95f); }
 
     private void attack(Minecraft mc, LocalPlayer player, float minCharge) {
-        // Final defensive gate: attack only living targets in an unpublished local singleplayer world.
+        // Final defensive gate: attack only living targets in a locally hosted integrated world (including LAN).
         if (!authorised(mc) || target == null || !target.isAlive()) return;
         if (mc.hitResult instanceof EntityHitResult hit && hit.getEntity() == target
                 && player.getAttackStrengthScale(0) >= minCharge) {
