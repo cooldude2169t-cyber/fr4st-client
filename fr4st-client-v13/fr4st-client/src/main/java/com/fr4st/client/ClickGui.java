@@ -13,7 +13,7 @@ public final class ClickGui extends Screen {
     private long opened;
     private int scrollOffset;
     private boolean showTrainingGuide;
-    private boolean showAllTrainingBots = false;
+    private boolean showNeuralNetwork = false;
 
     private int panelWidth() { return Math.max(280, Math.min(660, width - 24)); }
     private int panelHeight() { return Math.min(440, Math.max(200, height - 24)); }
@@ -89,8 +89,8 @@ public final class ClickGui extends Screen {
                 }).bounds(left() + 122, y, contentWidth(230), 20).build());
                 y += 25;
             }
-            addRenderableWidget(Button.builder(Component.literal("Training display: " + (showAllTrainingBots ? "ALL 400" : "BEST ONLY")), b -> {
-                showAllTrainingBots = !showAllTrainingBots;
+            addRenderableWidget(Button.builder(Component.literal("Neural network: " + (showNeuralNetwork ? "SHOWN" : "HIDDEN")), b -> {
+                showNeuralNetwork = !showNeuralNetwork;
                 rebuildWidgets();
             }).bounds(left() + 122, y, contentWidth(220), 20).build());
         }
@@ -239,23 +239,32 @@ public final class ClickGui extends Screen {
                 if (progressWidth > 0) fillRoundedRect(g, dx, dy + 136, progressWidth, 6, 3, 0xFFE8E8E8);
             }
             g.drawString(font, font.plainSubstrByWidth("Synthetic scenarios only; no live-player actions run here.", Math.max(64, w - 144)), dx, dy + 154, 0xFFAAAAAA, false);
-            {
-                String[] styles = {"PRESSURE", "ORBIT", "COUNTER", "ADAPTIVE", "MIXED"};
-                if (showAllTrainingBots) {
-                    int rowY = dy + 180 - (scrollOffset % 12);
-                    int firstRow = scrollOffset / 12;
-                    g.drawString(font, "ALL 400 SYNTHETIC TRAINING SCENARIOS", dx, dy + 168, 0xFFE6E6E6, false);
-                    for (int i = firstRow; i < 400 && rowY < y + h - 12; i++) {
-                        String slot = String.format("Training slot %03d  /  %s", i + 1, styles[i % styles.length]);
-                        g.drawString(font, font.plainSubstrByWidth(slot, Math.max(64, w - 144)),
-                                dx, rowY, 0xFFBDBDBD, false);
-                        rowY += 12;
+            if (showNeuralNetwork) {
+                int networkY = dy + 174 - scrollOffset;
+                int[] layerX = {dx, dx + 104, dx + 232, dx + 360};
+                int[] layerSizes = {8, 32, 32, 6};
+                String[] layerNames = {"INPUT", "HIDDEN 1", "HIDDEN 2", "OUTPUT"};
+                String[] layerTypes = {"8 FEATURES", "32 ReLU", "32 ReLU", "6 ACTIONS"};
+                for (int layer = 0; layer < layerSizes.length; layer++) {
+                    g.drawString(font, layerNames[layer], layerX[layer], networkY, 0xFFE6E6E6, false);
+                    g.drawString(font, layerTypes[layer], layerX[layer], networkY + 12, 0xFFAAAAAA, false);
+                    for (int node = 0; node < layerSizes[layer]; node++) {
+                        int columns = layer == 1 || layer == 2 ? 4 : 1;
+                        int nodeX = layerX[layer] + (columns == 4 ? (node % columns) * 9 : 12);
+                        int nodeY = networkY + 30 + (columns == 4 ? (node / columns) * 9 : node * 9);
+                        fillRoundedRect(g, nodeX, nodeY, 6, 6, 3, layer == 3 ? 0xFFE8E8E8 : 0xFF858585);
                     }
-                } else {
-                    g.drawString(font, "BEST CHAMPION MODEL", dx, dy + 180, 0xFFE6E6E6, false);
-                    g.drawString(font, font.plainSubstrByWidth("One champion is retained and saved after each batch.", Math.max(64, w - 144)), dx, dy + 196, 0xFFBDBDBD, false);
-                    g.drawString(font, font.plainSubstrByWidth("The other 399 slots are evaluated within that batch.", Math.max(64, w - 144)), dx, dy + 212, 0xFFAAAAAA, false);
                 }
+                g.drawString(font, "8 → 32 → 32 → 6", dx, networkY + 112, 0xFFFFFFFF, false);
+                g.drawString(font, "ReLU hidden layers · softmax action output", dx, networkY + 128, 0xFFAAAAAA, false);
+                g.drawString(font, "Actions: approach / retreat / left / right / hold / attack", dx,
+                        networkY + 144, 0xFFCCCCCC, false);
+                g.drawString(font, "Live weights are stored locally in the model file.", dx,
+                        networkY + 160, 0xFFAAAAAA, false);
+            } else {
+                g.drawString(font, "NEURAL NETWORK VIEW HIDDEN", dx, dy + 180, 0xFFE6E6E6, false);
+                g.drawString(font, "Use the toggle above to display the network architecture.", dx,
+                        dy + 196, 0xFFAAAAAA, false);
             }
             g.disableScissor();
         }
