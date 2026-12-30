@@ -56,7 +56,7 @@ public final class ClickGui extends Screen {
 
         switch (tab) {
             case "Dashboard" -> {
-                info(items, "Client version: 0.3.2");
+                info(items, "Client version: 0.3.0");
                 info(items, "Autopilot: " + (auto.enabled() ? "enabled" : "disabled"));
                 info(items, "Selected profile: " + settings.profile.label);
                 info(items, "Status: " + auto.status);
@@ -86,8 +86,8 @@ public final class ClickGui extends Screen {
                         () -> settings.maceTechnique = next(settings.maceTechnique));
                 item(items, () -> "Spear technique: " + pretty(settings.spearTechnique), () -> false,
                         () -> settings.spearTechnique = next(settings.spearTechnique));
-                item(items, () -> "Telemetry: " + onOff(settings.trainingTelemetry),
-                        () -> settings.trainingTelemetry, () -> settings.trainingTelemetry = !settings.trainingTelemetry);
+                item(items, () -> "Telemetry: " + onOff(settings.telemetry),
+                        () -> settings.telemetry, () -> settings.telemetry = !settings.telemetry);
                 item(items, () -> "Adaptive learning: " + onOff(settings.adaptiveLearning),
                         () -> settings.adaptiveLearning, () -> settings.adaptiveLearning = !settings.adaptiveLearning);
                 item(items, () -> "Edge safety: " + onOff(settings.edgeSafety),
@@ -150,7 +150,7 @@ public final class ClickGui extends Screen {
                 info(items, "Change bindings in Minecraft Controls.");
             }
             case "About" -> {
-                info(items, "Fr4st Client 0.3.1");
+                info(items, "Fr4st Client 0.3.0");
                 info(items, "Fabric client mod for local practice worlds.");
                 info(items, "Practice controls are restricted to worlds you host.");
                 info(items, "Configuration is saved in your Minecraft config folder.");
@@ -213,7 +213,7 @@ public final class ClickGui extends Screen {
         graphics.fill(x, y, x + w(), y + 2, ACCENT);
         graphics.drawString(font, "FR4ST", x + 10, y + 11, ACCENT, false);
         graphics.drawString(font, "CLIENT", x + 44, y + 11, TEXT, false);
-        graphics.drawString(font, "v0.3.1", x + w() - 40, y + 11, DIM, false);
+        graphics.drawString(font, "v0.3.0", x + w() - 40, y + 11, DIM, false);
         graphics.fill(x + 112, y + 29, x + w() - 8, y + 31, 0xFF293241);
         graphics.drawString(font, tab.toUpperCase(java.util.Locale.ROOT) + " / PRACTICE CONTROL",
                 x + 114, y + 39, DIM, false);
