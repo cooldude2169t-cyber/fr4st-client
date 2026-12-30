@@ -1,4 +1,4 @@
-# FR4ST Client 0.2.0 — Minecraft 1.21.11 / Fabric
+# Mace Bot 0.2.0 — Minecraft 1.21.11 / Fabric
 
 JDK 21. Build with Gradle 9.2+: `gradle build`; run the development client with `gradle runClient`. The GitHub Actions release workflow builds the remapped Fabric mod JAR when a `v*` tag is pushed.
 
