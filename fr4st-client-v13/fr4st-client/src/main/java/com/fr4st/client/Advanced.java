@@ -184,6 +184,7 @@ final class Advanced {
 
         double distance = player.distanceTo(target);
         double height = player.getY() - target.getY();
+        Vec3 predictedTarget = flightTarget(player, target, fast ? 4.0 : 2.5);
         if (diving && (distance < 3.5 || player.getDeltaMovement().y > 0.2)) {
             diving = false;
             extending = true;
@@ -194,14 +195,14 @@ final class Advanced {
             return "extending after dive";
         }
         if (!diving && height < config.diveHeight && distance > 4) {
-            look(player, target.getBoundingBox().getCenter().add(0, config.diveHeight, 0));
-            if (!diveBoosted && cooldown == 0 && player.getDeltaMovement().length() < (fast ? 1.4 : 1.8)) {
+            look(player, predictedTarget.add(0, config.diveHeight, 0));
+            if (!diveBoosted && cooldown == 0 && player.getDeltaMovement().length() < (fast ? 1.15 : 1.55)) {
                 boost(mc, player);
                 diveBoosted = true;
                 return "climbing for dive";
             }
             if (height < config.diveHeight * 0.65 && distance > config.runUp * 0.5 && cooldown == 0) {
-                climbAhead(player, target);
+                look(player, predictedTarget.add(0, config.diveHeight * 0.9, 0));
             }
             return "lining up dive";
         }
@@ -214,13 +215,13 @@ final class Advanced {
             return "re-boosting";
         }
         select(player, Items.MACE);
-        look(player, target.getBoundingBox().getCenter().add(0, Math.max(3, config.diveHeight * 0.5), 0));
+        look(player, predictedTarget.add(0, Math.max(3, config.diveHeight * 0.5), 0));
         return "approaching dive lane";
     }
 
     /** Commits to a mace pass only while descending and aligned to the selected target. */
     private String dive(Minecraft mc, LocalPlayer player, LivingEntity target) {
-        look(player, target.getBoundingBox().getCenter());
+        look(player, flightTarget(player, target, fast ? 3.5 : 2.0));
         if (!select(player, Items.MACE)) return "no mace in hotbar";
         if (player.getDeltaMovement().y < 0
                 && mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit
@@ -247,6 +248,13 @@ final class Advanced {
         return toTarget.length() < 2.5 && player.getDeltaMovement().dot(toTarget) < 0;
     }
 
+    /** Predicts horizontal target motion so fast rocket passes lead moving targets. */
+    private Vec3 flightTarget(LocalPlayer player, LivingEntity target, double ticks) {
+        Vec3 velocity = target.position().subtract(target.xo, target.yo, target.zo);
+        double lead = Mth.clamp(ticks, 0.0, 5.0);
+        return target.getBoundingBox().getCenter().add(velocity.x * lead, velocity.y * lead * 0.35, velocity.z * lead);
+    }
+
     /** Pulls up and aims beyond the target to create room for the next approach. */
     private boolean climbAhead(LocalPlayer player, LivingEntity target) {
         Vec3 forward = target.position().subtract(player.position()).normalize();
@@ -270,7 +278,7 @@ final class Advanced {
     private void boost(Minecraft mc, LocalPlayer player) {
         if (select(player, Items.FIREWORK_ROCKET)) {
             mc.gameMode.useItem(player, InteractionHand.MAIN_HAND);
-            cooldown = fast ? Math.max(5, config.boostCooldown / 2) : config.boostCooldown;
+            cooldown = fast ? Math.max(6, config.boostCooldown / 3) : config.boostCooldown;
         }
     }
 
