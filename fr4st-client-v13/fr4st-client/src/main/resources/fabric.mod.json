@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "fr4st",
   "version": "0.2.0",
-  "name": "Fr4st Client",
+  "name": "Mace Bot",
   "environment": "client",
   "mixins": ["fr4st.mixins.json"],
   "entrypoints": { "client": ["com.fr4st.client.Fr4stClient"] },
