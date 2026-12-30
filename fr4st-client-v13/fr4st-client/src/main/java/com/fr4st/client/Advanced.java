@@ -21,6 +21,8 @@ final class Advanced {
     private final Config config;
     private int cooldown;
     private boolean fast;
+    private int dropTicks, skidTicks;
+    private boolean wasGliding;
 
     Advanced(Config config) { this.config = config; }
 
@@ -58,6 +60,7 @@ final class Advanced {
         if (base != null) {
             if (!select(player, Items.END_CRYSTAL)) return "no end crystals in hotbar";
             use(mc, player, base);
+            cooldown = Math.min(cooldown, 1); // break it on the next opening
             return "placing crystal";
         }
         BlockPos floor = find(mc, player, target, p -> open(mc, p));
@@ -82,6 +85,7 @@ final class Advanced {
                     }
                 }
             }
+            cooldown = Math.min(cooldown, 1); // charge and detonate back to back
             return charged ? "detonating" : "charging anchor";
         }
         BlockPos floor = find(mc, player, target, p -> open(mc, p));
@@ -209,26 +213,52 @@ final class Advanced {
 
     /** AdamRoro-inspired fast-cycle practice pattern; not a reproduction of a player's gameplay. */
     private String speedMace(Minecraft mc, LocalPlayer player, LivingEntity target) {
+        // Smash hits fail while gliding: swap to a chestplate, hit, then put the elytra back on.
         if (!player.getItemBySlot(EquipmentSlot.CHEST).is(Items.ELYTRA)) {
-            if (!player.onGround()) return "need elytra equipped";
-            if (select(player, Items.ELYTRA)) mc.gameMode.useItem(player, InteractionHand.MAIN_HAND);
+            if (dropTicks > 0 && !player.onGround()) {
+                dropTicks--;
+                look(player, target.getBoundingBox().getCenter());
+                if (!select(player, Items.MACE)) return "no mace in hotbar";
+                if (mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit && hit.getEntity() == target) {
+                    mc.gameMode.attack(player, target);
+                    player.swing(InteractionHand.MAIN_HAND);
+                    dropTicks = 0;
+                }
+                return "speed mace drop";
+            }
+            dropTicks = 0;
+            if (!select(player, Items.ELYTRA)) return "no elytra in hotbar";
+            mc.gameMode.useItem(player, InteractionHand.MAIN_HAND);
             return "re-equipping";
         }
+        // Elytra skid: on touchdown with speed, jump and re-open the wings to keep momentum.
+        boolean touchedDown = wasGliding && player.onGround()
+                && player.getDeltaMovement().horizontalDistance() > 0.5;
+        wasGliding = player.isFallFlying();
+        if (touchedDown) skidTicks = 8;
+        if (skidTicks > 0 && !player.isFallFlying()) {
+            skidTicks--;
+            look(player, target.getEyePosition());
+            mc.options.keyUp.setDown(true);
+            mc.options.keySprint.setDown(true);
+            // Press, release, press: jump off the ground, then deploy.
+            mc.options.keyJump.setDown(skidTicks % 2 == 1);
+            return "ely skid";
+        }
+        skidTicks = 0;
         if (!player.isFallFlying()) return takeOff(mc, player, target);
         double distance = player.distanceTo(target);
         double height = player.getY() - target.getY();
         if (distance < 6 && height > 2 && player.getDeltaMovement().y < 0) {
             look(player, target.getBoundingBox().getCenter());
-            if (!select(player, Items.MACE)) return "no mace in hotbar";
-            if (mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit && hit.getEntity() == target
-                    && player.getAttackStrengthScale(0) >= 0.5f) {
-                mc.gameMode.attack(player, target);
-                player.swing(InteractionHand.MAIN_HAND);
-                cooldown = 5;
-            }
-            return "speed mace pass";
+            if (!hold(player, Advanced::isChestplate)) return "no chestplate in hotbar";
+            mc.gameMode.useItem(player, InteractionHand.MAIN_HAND);
+            dropTicks = 10;
+            return "chestplate swap";
         }
-        look(player, target.getBoundingBox().getCenter().add(0, distance > 8 ? 5 : 1, 0));
+        // Far out and already low: aim near the ground to set up a skid.
+        double lift = distance > 14 && height < 6 ? -0.5 : distance > 8 ? 5 : 1;
+        look(player, target.getBoundingBox().getCenter().add(0, lift, 0));
         if (cooldown == 0 && distance > 7 && player.getDeltaMovement().length() < 1.25) {
             boost(mc, player);
             return "speed re-boost";
