@@ -462,7 +462,7 @@ public final class SwordAutopilot extends Module {
         mc.options.keyRight.setDown(strafeDir > 0 && (!sumo || safe(mc, player, side.scale(-1))));
         status = sumo ? "sumo" : "boxing";
         if (mc.hitResult instanceof EntityHitResult hit && hit.getEntity() == target
-                && player.getAttackStrengthScale(0) >= minCharge) {
+                && player.getAttackStrengthScale(0) >= 0.95f) {
             attack(mc, player);
             tapTicks = 3;
         }
@@ -501,7 +501,7 @@ public final class SwordAutopilot extends Module {
         // Final defensive gate: attack only living targets in an unpublished local singleplayer world.
         if (!authorised(mc) || target == null || !target.isAlive()) return;
         if (mc.hitResult instanceof EntityHitResult hit && hit.getEntity() == target
-                && player.getAttackStrengthScale(0) >= 0.95f) {
+                && player.getAttackStrengthScale(0) >= minCharge) {
             mc.gameMode.attack(player, target);
             player.swing(InteractionHand.MAIN_HAND);
         }
