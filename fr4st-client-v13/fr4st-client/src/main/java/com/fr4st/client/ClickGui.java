@@ -119,7 +119,17 @@ public final class ClickGui extends Screen {
                 info(items, "Eliminations: " + record.targetEliminations);
                 info(items, "Deaths: " + record.playerDeaths);
             }
-            case "Kit Queue" -> {\n                KitTrainingQueue queue = KitTrainingQueue.load();\n                info(items, "Saved manual checklist — no bot/combat automation.");\n                info(items, "Current kit: " + queue.currentKit().label);\n                info(items, "Bot slot: " + (queue.botIndex + 1) + " of 3");\n                info(items, "Completed in this kit: " + queue.completedForCurrentKit() + " / 3");\n                item(items, () -> "Mark Bot " + (queue.botIndex + 1) + " reviewed", () -> false, queue::completeCurrentBot);\n                item(items, () -> "Next kit", () -> false, queue::selectNextKit);\n                item(items, () -> "Reset current kit progress", () -> false, queue::resetCurrentKit);\n            }\n            case "Visuals" -> {
+            case "Kit Queue" -> {
+                KitTrainingQueue queue = KitTrainingQueue.load();
+                info(items, "Saved manual checklist — no bot/combat automation.");
+                info(items, "Current kit: " + queue.currentKit().label);
+                info(items, "Bot slot: " + (queue.botIndex + 1) + " of 3");
+                info(items, "Completed in this kit: " + queue.completedForCurrentKit() + " / 3");
+                item(items, () -> "Mark Bot " + (queue.botIndex + 1) + " reviewed", () -> false, queue::completeCurrentBot);
+                item(items, () -> "Next kit", () -> false, queue::selectNextKit);
+                item(items, () -> "Reset current kit progress", () -> false, queue::resetCurrentKit);
+            }
+            case "Visuals" -> {
                 item(items, () -> "HUD: " + onOff(settings.showHud), () -> settings.showHud,
                         () -> settings.showHud = !settings.showHud);
                 item(items, () -> "Compact HUD: " + onOff(settings.compactHud), () -> settings.compactHud,
