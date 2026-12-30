@@ -48,7 +48,8 @@ public final class SwordAutopilot extends Module {
 
     /** Only worlds hosted by this client. Never remote servers. */
     public static boolean authorised(Minecraft mc) {
-        return mc.hasSingleplayerServer();
+        var server = mc.getSingleplayerServer();
+        return server != null && !server.isPublished();
     }
 
     @Override
