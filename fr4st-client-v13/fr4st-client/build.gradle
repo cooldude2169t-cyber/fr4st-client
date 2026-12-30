@@ -3,7 +3,7 @@ version = '0.2.0'
 group = 'com.fr4st'
 
 base {
-    archivesName = 'mace-bot'
+    archivesName = 'fr4st-client'
 }
 
 dependencies {
