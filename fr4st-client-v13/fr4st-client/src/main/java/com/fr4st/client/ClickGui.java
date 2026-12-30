@@ -3,7 +3,6 @@ package com.fr4st.client;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.network.chat.Component;
 import java.util.List;
 
@@ -16,9 +15,9 @@ public final class ClickGui extends Screen {
     private boolean showTrainingGuide;
     private boolean showAllTrainingBots = false;
 
-    private int panelWidth() { return Math.max(240, Math.min(600, width - 24)); }
-    private int panelHeight() { return Math.min(400, Math.max(180, height - 24)); }
-    private int contentWidth(int preferred) { return Math.max(80, Math.min(preferred, panelWidth() - 124)); }
+    private int panelWidth() { return Math.max(280, Math.min(660, width - 24)); }
+    private int panelHeight() { return Math.min(440, Math.max(200, height - 24)); }
+    private int contentWidth(int preferred) { return Math.max(80, Math.min(preferred, panelWidth() - 146)); }
     private int maxScroll() {
         return switch (category) {
             case "Configure" -> 400;
@@ -61,12 +60,12 @@ public final class ClickGui extends Screen {
     @Override
     protected void init() {
         if (opened == 0) opened = System.currentTimeMillis();
-        int y = top() + 30;
+        int y = top() + 46;
         for (String name : CATEGORIES) {
             addRenderableWidget(Button.builder(Component.literal(name), b -> {
                 category = name;
                 rebuildWidgets();
-            }).bounds(left() + 10, y, 82, 22).build());
+            }).bounds(left() + 10, y, 92, 24).build());
             y += 24;
         }
         y = top() + 30 - scrollOffset;
@@ -77,61 +76,61 @@ public final class ClickGui extends Screen {
                     String result = auto.trainNeuralPolicy(400);
                     auto.trainingSummary = result.replace("offline training: ", "");
                     rebuildWidgets();
-                }).bounds(left() + 110, y, contentWidth(230), 20).build());
+                }).bounds(left() + 122, y, contentWidth(230), 20).build());
                 y += 25;
                 addRenderableWidget(Button.builder(Component.literal("Training guide: " + (showTrainingGuide ? "SHOWN" : "HIDDEN")), b -> {
                     showTrainingGuide = !showTrainingGuide;
                     rebuildWidgets();
-                }).bounds(left() + 110, y, contentWidth(230), 20).build());
+                }).bounds(left() + 122, y, contentWidth(230), 20).build());
                 y += 25;
                 addRenderableWidget(Button.builder(Component.literal("Mode: " + auto.aiSettings.profile.label), b -> {
                     AiProfile[] all = AiProfile.values();
                     auto.selectProfile(all[(auto.aiSettings.profile.ordinal() + 1) % all.length]);
                     rebuildWidgets();
-                }).bounds(left() + 110, y, contentWidth(210), 20).build());
+                }).bounds(left() + 122, y, contentWidth(210), 20).build());
                 y += 25;
                 addRenderableWidget(Button.builder(Component.literal("Personality: " + auto.aiSettings.personality), b -> {
                     AiSettings.Personality[] all = AiSettings.Personality.values();
                     auto.selectPersonality(all[(auto.aiSettings.personality.ordinal() + 1) % all.length]);
                     rebuildWidgets();
-                }).bounds(left() + 110, y, 210, 20).build());
+                }).bounds(left() + 122, y, 210, 20).build());
                 y += 25;
                 addRenderableWidget(Button.builder(Component.literal("Telemetry: " + (auto.aiSettings.trainingTelemetry ? "ON" : "OFF")), b -> {
                     auto.aiSettings.trainingTelemetry = !auto.aiSettings.trainingTelemetry;
                     auto.aiSettings.save();
                     rebuildWidgets();
-                }).bounds(left() + 110, y, 210, 20).build());
+                }).bounds(left() + 122, y, 210, 20).build());
                 y += 25;
                 addRenderableWidget(Button.builder(Component.literal("Reaction: " + String.format("%.1fx", auto.aiSettings.reactionScale)), b -> {
                     auto.aiSettings.reactionScale = auto.aiSettings.reactionScale >= 1.5 ? 0.5 : auto.aiSettings.reactionScale + 0.25;
                     auto.aiSettings.save();
                     rebuildWidgets();
-                }).bounds(left() + 110, y, 210, 20).build());
+                }).bounds(left() + 122, y, 210, 20).build());
                 y += 25;
                 addRenderableWidget(Button.builder(Component.literal("Adaptive learning: " + (auto.aiSettings.adaptiveLearning ? "ON" : "OFF")), b -> {
                     auto.aiSettings.adaptiveLearning = !auto.aiSettings.adaptiveLearning;
                     auto.aiSettings.save();
                     rebuildWidgets();
-                }).bounds(left() + 110, y, 210, 20).build());
+                }).bounds(left() + 122, y, 210, 20).build());
                 y += 25;
                 addRenderableWidget(Button.builder(Component.literal("Arena edge safety: " + (auto.aiSettings.edgeSafety ? "ON" : "OFF")), b -> {
                     auto.aiSettings.edgeSafety = !auto.aiSettings.edgeSafety;
                     auto.aiSettings.save();
                     rebuildWidgets();
-                }).bounds(left() + 110, y, 210, 20).build());
+                }).bounds(left() + 122, y, 210, 20).build());
                 y += 25;
                 addRenderableWidget(Button.builder(Component.literal("Aim lead: " + String.format("%.1f ticks", auto.aiSettings.aimLeadTicks)), b -> {
                     auto.aiSettings.aimLeadTicks = auto.aiSettings.aimLeadTicks >= 5.0 ? 0.0 : auto.aiSettings.aimLeadTicks + 1.0;
                     auto.aiSettings.save();
                     rebuildWidgets();
-                }).bounds(left() + 110, y, 210, 20).build());
+                }).bounds(left() + 122, y, 210, 20).build());
             }
         }
         if (category.equals("Dev")) {
             addRenderableWidget(Button.builder(Component.literal("Training display: " + (showAllTrainingBots ? "ALL 400" : "BEST ONLY")), b -> {
                 showAllTrainingBots = !showAllTrainingBots;
                 rebuildWidgets();
-            }).bounds(left() + 110, y, contentWidth(220), 20).build());
+            }).bounds(left() + 122, y, contentWidth(220), 20).build());
         }
         for (Module module : modules) {
             if (category.equals("Autopilot") && module instanceof SwordAutopilot auto) {
@@ -139,20 +138,20 @@ public final class ClickGui extends Screen {
                     var all = SwordAutopilot.Style.values();
                     auto.style = all[(auto.style.ordinal() + 1) % all.length];
                     b.setMessage(Component.literal("Style: " + auto.style));
-                }).bounds(left() + 110, top() + 100 - scrollOffset, contentWidth(140), 20).build());
+                }).bounds(left() + 122, top() + 100 - scrollOffset, contentWidth(140), 20).build());
             }
             if (!categoryOf(module).equals(category)) continue;
             addRenderableWidget(Button.builder(label(module), b -> {
                 module.setEnabled(!module.enabled());
                 b.setMessage(label(module));
-            }).bounds(left() + 110, y, contentWidth(140), 20).build());
+            }).bounds(left() + 122, y, contentWidth(140), 20).build());
             y += 24;
             if (module instanceof SwordAutopilot auto) {
                 addRenderableWidget(Button.builder(Component.literal("Weapon: " + auto.weapon), b -> {
                     var all = SwordAutopilot.Weapon.values();
                     auto.weapon = all[(auto.weapon.ordinal() + 1) % all.length];
                     b.setMessage(Component.literal("Weapon: " + auto.weapon));
-                }).bounds(left() + 110, y, 140, 20).build());
+                }).bounds(left() + 122, y, 140, 20).build());
                 y += 24;
                 if (auto.weapon == SwordAutopilot.Weapon.MACE) {
                     addRenderableWidget(Button.builder(Component.literal("Mace technique: " + auto.aiSettings.maceTechnique), b -> {
@@ -160,7 +159,7 @@ public final class ClickGui extends Screen {
                         auto.aiSettings.maceTechnique = all[(auto.aiSettings.maceTechnique.ordinal() + 1) % all.length];
                         auto.aiSettings.save();
                         b.setMessage(Component.literal("Mace technique: " + auto.aiSettings.maceTechnique));
-                    }).bounds(left() + 110, y, contentWidth(190), 20).build());
+                    }).bounds(left() + 122, y, contentWidth(190), 20).build());
                     y += 24;
                 } else if (auto.weapon == SwordAutopilot.Weapon.SPEAR) {
                     addRenderableWidget(Button.builder(Component.literal("Spear technique: " + auto.aiSettings.spearTechnique), b -> {
@@ -168,13 +167,13 @@ public final class ClickGui extends Screen {
                         auto.aiSettings.spearTechnique = all[(auto.aiSettings.spearTechnique.ordinal() + 1) % all.length];
                         auto.aiSettings.save();
                         b.setMessage(Component.literal("Spear technique: " + auto.aiSettings.spearTechnique));
-                    }).bounds(left() + 110, y, 190, 20).build());
+                    }).bounds(left() + 122, y, 190, 20).build());
                     y += 24;
                 }
                 addRenderableWidget(Button.builder(Component.literal(skill(auto)), b -> {
                     auto.ht1 = !auto.ht1;
                     b.setMessage(Component.literal(skill(auto)));
-                }).bounds(left() + 110, y, 140, 20).build());
+                }).bounds(left() + 122, y, 140, 20).build());
                 y += 24;
             }
         }
@@ -202,13 +201,16 @@ public final class ClickGui extends Screen {
         g.fill(x - 5, y - 5, x + w + 5, y + h + 5, 0x70000000);
         fillRoundedRect(g, x, y, w, h, 9, 0xFF111111);
         fillRoundedRect(g, x, y, w, 2, 8, 0xFFE8E8E8);
-        g.fill(x, y + 26, x + w, y + 27, 0xFF292929);
-        g.fill(x + 1, y + 27, x + 99, y + h - 1, 0xFF0B0B0B);
-        g.fill(x + 99, y + 27, x + 100, y + h - 1, 0xFF292929);
-        g.drawString(font, "FR4ST", x + 12, y + 8, 0xFFFFFFFF, false);
-        g.drawString(font, "CLIENT", x + 51, y + 8, 0xFFAAAAAA, false);
-        g.drawString(font, category, x + 116, y + 9, 0xFFF2F2F2, false);
-        g.enableScissor(x + 3, y + 27, x + w - 3, y + h - 5);
+        g.fill(x, y + 34, x + w, y + 35, 0xFF292929);
+        fillRoundedRect(g, x + 1, y + 36, 108, h - 37, 7, 0xFF0B0B0B);
+        g.fill(x + 109, y + 36, x + 110, y + h - 1, 0xFF292929);
+        fillRoundedRect(g, x + 116, y + 42, w - 128, h - 54, 7, 0xFF151515);
+        g.drawString(font, "FR4ST", x + 14, y + 11, 0xFFFFFFFF, false);
+        g.drawString(font, "CLIENT", x + 53, y + 11, 0xFFAAAAAA, false);
+        g.drawString(font, "v0.2", x + w - 42, y + 11, 0xFF858585, false);
+        g.drawString(font, category.toUpperCase(), x + 126, y + 48, 0xFFF2F2F2, false);
+        g.drawString(font, "MODULES  /  SETTINGS", x + 126, y + 62, 0xFF858585, false);
+        g.enableScissor(x + 4, y + 36, x + w - 4, y + h - 5);
         // Suppress vanilla button labels while rendering widgets. Labels are drawn once
         // below using the custom minimalist style; drawing both creates a dark doubled glyph.
         java.util.Map<Button, Component> originalMessages = new java.util.IdentityHashMap<>();
@@ -228,10 +230,10 @@ public final class ClickGui extends Screen {
             int bw = button.getWidth();
             int bh = button.getHeight();
             boolean hovered = mouseX >= bx && mouseX < bx + bw && mouseY >= by && mouseY < by + bh;
-            boolean nav = bx < x + 100;
+            boolean nav = bx < x + 110;
             boolean selected = nav && button.getMessage().getString().equals(category);
             // Paint over vanilla widget sprites so no Minecraft button texture remains.
-            fillRoundedRect(g, bx, by, bw, bh, 5, nav ? 0xFF0B0B0B : 0xFF111111);
+            fillRoundedRect(g, bx, by, bw, bh, 5, nav ? 0xFF0B0B0B : 0xFF1A1A1A);
             int fill = selected ? 0xFF303030 : hovered ? 0xFF202020 : 0x00000000;
             if (fill != 0) fillRoundedRect(g, bx, by, bw, bh, 5, fill);
             if (selected) fillRoundedRect(g, bx, by, 2, bh, 1, 0xFFFFFFFF);
@@ -245,10 +247,10 @@ public final class ClickGui extends Screen {
         SwordAutopilot auto = autopilot();
         if (category.equals("Configure") && auto != null) {
             PerformanceTracker.Record r = auto.performance.get(auto.aiSettings.profile);
-            int tx = x + 100;
-            int maxTextWidth = Math.max(64, w - 116);
-            g.enableScissor(x + 104, y + 27, x + w - 4, y + h - 5);
-            int ty = y + 220 - scrollOffset;
+            int tx = x + 126;
+            int maxTextWidth = Math.max(64, w - 144);
+            g.enableScissor(x + 120, y + 76, x + w - 8, y + h - 8);
+            int ty = y + 236 - scrollOffset;
             g.drawString(font, font.plainSubstrByWidth("Selected mode: " + auto.aiSettings.profile.label, maxTextWidth), tx, ty, 0xFFFFFFFF, false);
             g.drawString(font, font.plainSubstrByWidth("Observed combat index: " + (r.engagements == 0 ? "N/A" : r.observedCombatScore() + "/100"), maxTextWidth), tx, ty + 12, 0xFFFFFFFF, false);
             g.drawString(font, font.plainSubstrByWidth("Aim: " + (r.aimSamples == 0 ? "N/A" : r.aimScore() + "%"), maxTextWidth), tx, ty + 24, 0xFFFFFFFF, false);
@@ -287,7 +289,7 @@ public final class ClickGui extends Screen {
             int dy = y + 62;
             int enabled = 0;
             for (Module module : modules) if (module.enabled()) enabled++;
-            g.enableScissor(x + 104, y + 27, x + w - 4, y + h - 5);
+            g.enableScissor(x + 120, y + 76, x + w - 8, y + h - 8);
             g.drawString(font, "DEVELOPER DIAGNOSTICS", dx, dy, 0xFFFFFFFF, false);
             g.drawString(font, "Client session: " + (minecraft.player != null && minecraft.level != null ? "world loaded" : "menu / disconnected"), dx, dy + 20, 0xFFCCCCCC, false);
             g.drawString(font, "Loaded modules: " + modules.size(), dx, dy + 36, 0xFFCCCCCC, false);
@@ -317,10 +319,6 @@ public final class ClickGui extends Screen {
                 }
             }
             g.disableScissor();
-        }
-        if (minecraft.player != null && !category.equals("Configure") && !category.equals("Dev")) {
-            InventoryScreen.renderEntityInInventoryFollowsMouse(g, x + 330, y + 24, x + 410, y + 170,
-                    55, 0.0625f, mouseX, mouseY, minecraft.player);
         }
     }
 
