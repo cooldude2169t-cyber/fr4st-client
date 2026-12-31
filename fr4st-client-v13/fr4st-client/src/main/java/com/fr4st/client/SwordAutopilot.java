@@ -598,15 +598,34 @@ public final class SwordAutopilot extends Module {
                 : countering ? 3.2 : heightMode ? 2.2 : 1.8;
         double approachRange = Math.max(1.4, Math.min(3.6,
                 baseApproachRange + combatBrain.rangeCorrection()));
-        mc.options.keyUp.setDown(distance > approachRange);
-        mc.options.keyDown.setDown(countering && distance < 3.0);
-        mc.options.keyLeft.setDown(!falling && strafeDir < 0);
-        mc.options.keyRight.setDown(!falling && strafeDir > 0);
-        mc.options.keySprint.setDown(!countering);
+        Vec3 forward = new Vec3(-Math.sin(Math.toRadians(player.getYRot())), 0,
+                Math.cos(Math.toRadians(player.getYRot())));
+        boolean edgeSafe = !aiSettings.edgeSafety || !aiSettings.profile.arenaAwareness
+                || safe(mc, player, forward);
+        CombatBrain.Snapshot current = combatBrain.snapshot();
+        CombatBrainMovement:
+        {
+            var intent = combatBrain.movementIntent(edgeSafe);
+            int adaptiveStrafe = intent.strafeDirection() != 0 ? intent.strafeDirection() : strafeDir;
+            mc.options.keyUp.setDown(edgeSafe && distance > approachRange);
+            mc.options.keyDown.setDown(!edgeSafe || countering && distance < 3.0
+                    || combatBrain.shouldDefend() && distance < 2.0);
+            mc.options.keyLeft.setDown(!falling && adaptiveStrafe < 0
+                    && (!aiSettings.edgeSafety || safe(mc, player,
+                    new Vec3(forward.z, 0, -forward.x))));
+            mc.options.keyRight.setDown(!falling && adaptiveStrafe > 0
+                    && (!aiSettings.edgeSafety || safe(mc, player,
+                    new Vec3(-forward.z, 0, forward.x))));
+            mc.options.keySprint.setDown(edgeSafe && !countering && combatBrain.shouldPressure()
+                    || edgeSafe && !countering && distance > approachRange + 0.6);
+        }
         if (heightMode && player.onGround() && distance < 5 && player.getDeltaMovement().y <= 0)
             mc.options.keyJump.setDown(true);
         status = falling ? "mace smash window" : countering ? "mace counter spacing" : "mace positioning";
-        if (falling && distance < 4.8 && target.isBlocking() && select(player, st -> st.is(ItemTags.AXES))) {
+        if (combatBrain.techniqueEligible(
+                com.fr4st.client.brain.TechniqueEngine.Technique.SNEAK_STUNSLAMMING,
+                has(player, st -> st.is(ItemTags.AXES)), true)
+                && target.isBlocking() && select(player, st -> st.is(ItemTags.AXES))) {
             status = "stun slam";
             attack(mc, player, 0.0f);
             return;
@@ -647,12 +666,21 @@ public final class SwordAutopilot extends Module {
             case DISENGAGE -> target.swinging && distance < 4.0;
             case HT1 -> distance < 2.8 || target.swinging && distance < 3.2;
         };
+        Vec3 forward = new Vec3(-Math.sin(Math.toRadians(player.getYRot())), 0,
+                Math.cos(Math.toRadians(player.getYRot())));
+        boolean edgeSafe = !aiSettings.edgeSafety || !aiSettings.profile.arenaAwareness
+                || safe(mc, player, forward);
+        var movement = combatBrain.movementIntent(edgeSafe);
+        int adaptiveStrafe = movement.strafeDirection() != 0 ? movement.strafeDirection() : strafeDir;
         mc.options.keyUse.setDown(charge);
-        mc.options.keyUp.setDown(!backOff && (charge || distance > (reach ? 4.0 : 3.7)));
-        mc.options.keyDown.setDown(backOff);
-        mc.options.keySprint.setDown(pressure || ht1Mode ? charge : charge && !disengage);
-        mc.options.keyLeft.setDown(!charge && strafeDir < 0);
-        mc.options.keyRight.setDown(!charge && strafeDir > 0);
+        mc.options.keyUp.setDown(edgeSafe && !backOff
+                && (charge || distance > (reach ? 4.0 : 3.7)));
+        mc.options.keyDown.setDown(!edgeSafe || backOff);
+        mc.options.keySprint.setDown(edgeSafe && (pressure || ht1Mode ? charge : charge && !disengage));
+        mc.options.keyLeft.setDown(!charge && adaptiveStrafe < 0
+                && (!aiSettings.edgeSafety || safe(mc, player, new Vec3(forward.z, 0, -forward.x))));
+        mc.options.keyRight.setDown(!charge && adaptiveStrafe > 0
+                && (!aiSettings.edgeSafety || safe(mc, player, new Vec3(-forward.z, 0, forward.x))));
         status = charge ? (airDrain && targetAirborne ? "air-drain charge" : "spear charging")
                 : backOff ? "spear disengage" : reach ? "reach control" : "spear jab range";
         Vec3 toTarget = target.getBoundingBox().getCenter().subtract(player.getEyePosition()).normalize();
