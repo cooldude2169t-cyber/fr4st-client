@@ -50,7 +50,7 @@ public final class SwordAutopilot extends Module {
     public SwordAutopilot(Config config) {
         super("Autopilot");
         this.config = config;
-        this.advanced = new Advanced(config);
+        this.advanced = new Advanced(config, combatBrain);
         this.weapon = aiSettings.profile.weapon;
         applyPersonality();
     }
