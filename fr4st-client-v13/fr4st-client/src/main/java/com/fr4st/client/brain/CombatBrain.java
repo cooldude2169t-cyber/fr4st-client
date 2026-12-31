@@ -24,6 +24,8 @@ public final class CombatBrain {
     private double smoothClosing;
     private double smoothLateral;
     private long samples;
+    private final DecisionEngine decisionEngine = new DecisionEngine();
+    private final TargetTracker targetTracker = new TargetTracker();
 
     public Snapshot update(LocalPlayer player, LivingEntity target, double preferredRange) {
         if (player == null || target == null || !target.isAlive()) {
@@ -36,11 +38,9 @@ public final class CombatBrain {
         double distance = player.distanceTo(target);
         Vec3 direction = toTarget.lengthSqr() < 1.0e-6 ? Vec3.ZERO : toTarget.normalize();
         Vec3 horizontal = new Vec3(direction.x, 0, direction.z);
-        Vec3 targetVelocity = target.getDeltaMovement();
-        Vec3 playerVelocity = player.getDeltaMovement();
-        double closing = targetVelocity.subtract(playerVelocity).dot(horizontal);
-        Vec3 side = new Vec3(-horizontal.z, 0, horizontal.x);
-        double lateral = targetVelocity.subtract(playerVelocity).dot(side);
+        TargetTracker.Prediction prediction = targetTracker.update(player, target);
+        double closing = prediction.closingSpeed();
+        double lateral = prediction.lateralSpeed();
         double alignment = toTarget.lengthSqr() < 1.0e-6 ? 1 : player.getLookAngle().dot(direction);
         double error = distance - preferredRange;
 
@@ -58,13 +58,10 @@ public final class CombatBrain {
                 || targetAirborne && !playerAirborne;
         double healthRatio = player.getHealth() / Math.max(1.0f, player.getMaxHealth());
 
-        Phase phase;
-        if (healthRatio < 0.24 && distance > 2.5) phase = Phase.DISENGAGE;
-        else if (fallingStrike) phase = Phase.COMMIT;
-        else if (target.swinging && distance < preferredRange + 1.0) phase = Phase.DEFEND;
-        else if (Math.abs(smoothRangeError) <= 0.85) phase = opening ? Phase.COMMIT : Phase.CONTROL;
-        else if (smoothRangeError > 0) phase = Phase.APPROACH;
-        else phase = Phase.RECOVER;
+        CombatState state = new CombatState(distance, smoothRangeError, smoothClosing,
+                smoothLateral, alignment, healthRatio, targetAirborne, playerAirborne,
+                target.swinging, fallingStrike, opening);
+        Phase phase = decisionEngine.decide(state, preferredRange);
 
         latest = new Snapshot(phase, distance, preferredRange, smoothRangeError,
                 smoothClosing, smoothLateral, alignment, targetAirborne, playerAirborne,
@@ -99,6 +96,7 @@ public final class CombatBrain {
     public void reset() {
         samples = 0;
         smoothRangeError = smoothClosing = smoothLateral = 0;
+        targetTracker.reset();
         latest = new Snapshot(Phase.SEARCH, 0, 3, 0, 0, 0, 0,
                 false, false, false, false, false, 1);
     }
