@@ -257,7 +257,7 @@ final class Advanced {
         double distance = player.distanceTo(target);
         double height = player.getY() - target.getY();
         if (distance < 6 && height > 2 && combatBrain.snapshot().fallingStrikeWindow()) {
-            look(player, target.getBoundingBox().getCenter());
+            look(player, combatBrain.predictedTargetPoint(target));
             if (!hold(player, Advanced::isChestplate)) return "no chestplate in hotbar";
             mc.gameMode.useItem(player, InteractionHand.MAIN_HAND);
             dropTicks = 10;
@@ -265,7 +265,8 @@ final class Advanced {
         }
         // Far out and already low: aim near the ground to set up a skid.
         double lift = distance > 14 && height < 6 ? -0.5 : distance > 8 ? 5 : 1;
-        look(player, target.getBoundingBox().getCenter().add(0, lift, 0));
+        look(player, combatBrain.predictedTargetPoint(target)
+                .add(0, lift - target.getBbHeight() * 0.55, 0));
         if (cooldown == 0 && distance > 7 && player.getDeltaMovement().length() < 1.25) {
             boost(mc, player);
             return "speed re-boost";
