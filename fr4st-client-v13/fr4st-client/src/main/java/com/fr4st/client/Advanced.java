@@ -1,5 +1,7 @@
 package com.fr4st.client;
 
+import com.fr4st.client.brain.CombatBrain;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
@@ -19,12 +21,16 @@ import net.minecraft.world.phys.Vec3;
 /** Crystal, anchor, ranged and elytra behaviour. */
 final class Advanced {
     private final Config config;
+    private final CombatBrain combatBrain;
     private int cooldown;
     private boolean fast;
     private int dropTicks, skidTicks;
     private boolean wasGliding;
 
-    Advanced(Config config) { this.config = config; }
+    Advanced(Config config, CombatBrain combatBrain) {
+        this.config = config;
+        this.combatBrain = combatBrain;
+    }
 
     String run(Minecraft mc, LocalPlayer player, LivingEntity target, SwordAutopilot.Weapon mode) {
         if (!SwordAutopilot.authorised(mc) || player == null || target == null) return "singleplayer only";
@@ -159,13 +165,14 @@ final class Advanced {
             return takeOff(mc, player, target);
         }
         double distance = player.distanceTo(target);
-        if (distance < 5) {
+        if (distance < 5 || combatBrain.snapshot().phase() == CombatBrain.Phase.DISENGAGE
+                || distance < 8 && combatBrain.snapshot().phase() == CombatBrain.Phase.DEFEND) {
             // Pull up and out to line up another pass.
             mc.options.keyUse.setDown(false);
             look(player, player.position().add(player.getLookAngle().scale(10)).add(0, 12, 0));
             return "pulling out";
         }
-        look(player, target.getBoundingBox().getCenter());
+        look(player, combatBrain.predictedTargetPoint(target));
         if (cooldown == 0 && player.getDeltaMovement().length() < 0.9 && distance > 12) {
             mc.options.keyUse.setDown(false);
             boost(mc, player);
@@ -186,13 +193,22 @@ final class Advanced {
         if (!player.isFallFlying()) return takeOff(mc, player, target);
         double distance = player.distanceTo(target);
         double height = player.getY() - target.getY();
-        look(player, target.getBoundingBox().getCenter().add(0, Math.max(5, distance * 0.35), 0));
+        look(player, combatBrain.predictedTargetPoint(target)
+                .add(0, Math.max(5, distance * 0.35) - target.getBbHeight() * 0.55, 0));
         if (height < 12 && distance > 5 && cooldown == 0 && player.getDeltaMovement().length() < 1.8) {
             boost(mc, player);
             return "rocket climbing";
         }
-        if (distance < 18 && (height >= 8 || height > 2 && player.getDeltaMovement().y < 0)) {
-            look(player, target.getBoundingBox().getCenter());
+        boolean confirmedDive = height >= 8 || combatBrain.snapshot().fallingStrikeWindow();
+        boolean underPressure = combatBrain.snapshot().phase() == CombatBrain.Phase.DEFEND
+                && distance < 12 && !combatBrain.snapshot().fallingStrikeWindow();
+        if (underPressure) {
+            look(player, player.position().add(player.getLookAngle().scale(10)).add(0, 9, 0));
+            if (cooldown == 0 && player.getDeltaMovement().length() < 1.2) boost(mc, player);
+            return "resetting under pressure";
+        }
+        if (distance < 18 && confirmedDive) {
+            look(player, combatBrain.predictedTargetPoint(target));
             if (height > 3 && player.getDeltaMovement().y < 0) {
                 if (!select(player, Items.MACE)) return "no mace in hotbar";
                 if (mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit && hit.getEntity() == target
@@ -217,7 +233,7 @@ final class Advanced {
         if (!player.getItemBySlot(EquipmentSlot.CHEST).is(Items.ELYTRA)) {
             if (dropTicks > 0 && !player.onGround()) {
                 dropTicks--;
-                look(player, target.getBoundingBox().getCenter());
+                look(player, combatBrain.predictedTargetPoint(target));
                 if (!select(player, Items.MACE)) return "no mace in hotbar";
                 if (mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit && hit.getEntity() == target) {
                     mc.gameMode.attack(player, target);
@@ -249,8 +265,9 @@ final class Advanced {
         if (!player.isFallFlying()) return takeOff(mc, player, target);
         double distance = player.distanceTo(target);
         double height = player.getY() - target.getY();
-        if (distance < 6 && height > 2 && player.getDeltaMovement().y < 0) {
-            look(player, target.getBoundingBox().getCenter());
+        if (distance < 6 && height > 2 && combatBrain.snapshot().fallingStrikeWindow()
+                && combatBrain.snapshot().phase() != CombatBrain.Phase.DISENGAGE) {
+            look(player, combatBrain.predictedTargetPoint(target));
             if (!hold(player, Advanced::isChestplate)) return "no chestplate in hotbar";
             mc.gameMode.useItem(player, InteractionHand.MAIN_HAND);
             dropTicks = 10;
@@ -258,7 +275,8 @@ final class Advanced {
         }
         // Far out and already low: aim near the ground to set up a skid.
         double lift = distance > 14 && height < 6 ? -0.5 : distance > 8 ? 5 : 1;
-        look(player, target.getBoundingBox().getCenter().add(0, lift, 0));
+        look(player, combatBrain.predictedTargetPoint(target)
+                .add(0, lift - target.getBbHeight() * 0.55, 0));
         if (cooldown == 0 && distance > 7 && player.getDeltaMovement().length() < 1.25) {
             boost(mc, player);
             return "speed re-boost";

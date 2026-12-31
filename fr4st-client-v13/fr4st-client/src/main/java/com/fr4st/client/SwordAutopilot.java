@@ -1,5 +1,7 @@
 package com.fr4st.client;
 
+import com.fr4st.client.brain.CombatBrain;
+
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -21,6 +23,8 @@ import java.util.Random;
 public final class SwordAutopilot extends Module {
     private final Config config;
     private final Advanced advanced;
+    private final CombatBrain combatBrain = new CombatBrain();
+    private final com.fr4st.client.brain.MacePlanner macePlanner = new com.fr4st.client.brain.MacePlanner();
     private final SwordNeuralPolicy neuralPolicy = SwordNeuralPolicy.load();
     private final SwordSelfPlayTrainer neuralTrainer = new SwordSelfPlayTrainer();
     private SwordSelfPlayTrainer.Session trainingSession;
@@ -32,6 +36,7 @@ public final class SwordAutopilot extends Module {
     private LivingEntity target;
     private int reaction, strafeTicks, strafeDir = 1;
     private double errorYaw, errorPitch;
+    private float yawVelocity, pitchVelocity;
     public String status = "idle";
     public String trainingSummary = "Not run yet";
     public enum Weapon { SWORD, MACE, SPEAR, AXE, BOXING, SUMO, UHC, MIXED, CRYSTAL, ANCHOR, RANGED, ELYTRA, SPEAR_ELYTRA, ROCKET_MACE, SPEED_MACE }
@@ -44,12 +49,14 @@ public final class SwordAutopilot extends Module {
     public final AiSettings aiSettings = AiSettings.load();
     public final PerformanceTracker performance = new PerformanceTracker();
     private float lastHealth, lastTargetHealth;
+    private double engagementDealt, engagementTaken;
+    private com.fr4st.client.brain.learning.KitLearning.Kit engagementKit;
     private int opponentRecovery;
 
     public SwordAutopilot(Config config) {
         super("Autopilot");
         this.config = config;
-        this.advanced = new Advanced(config);
+        this.advanced = new Advanced(config, combatBrain);
         this.weapon = aiSettings.profile.weapon;
         applyPersonality();
     }
@@ -106,6 +113,11 @@ public final class SwordAutopilot extends Module {
         if (player != null && !player.isAlive() && target != null) {
             stats.result(aiSettings.profile.name(), false);
             if (aiSettings.trainingTelemetry) performance.result(aiSettings.profile, false);
+            var kit = engagementKit != null ? engagementKit : learningKit();
+            if (kit != null) combatBrain.recordKitOutcome(kit, false,
+                    engagementDealt, engagementTaken + Math.max(0, lastHealth - player.getHealth()));
+            engagementDealt = engagementTaken = 0;
+            engagementKit = null;
         }
         if (player == null || mc.level == null || !authorised(mc) || !player.isAlive()) {
             setEnabled(false);
@@ -118,6 +130,8 @@ public final class SwordAutopilot extends Module {
             record.dealt += Math.max(0, lastTargetHealth - target.getHealth());
             double dealt = Math.max(0, lastTargetHealth - target.getHealth());
             double taken = Math.max(0, lastHealth - player.getHealth());
+            engagementDealt += dealt;
+            engagementTaken += taken;
             record.taken += taken;
             if (aiSettings.trainingTelemetry) {
                 performance.sample(aiSettings.profile,
@@ -134,6 +148,11 @@ public final class SwordAutopilot extends Module {
             if (target.isDeadOrDying()) {
                 stats.result(aiSettings.profile.name(), true);
                 if (aiSettings.trainingTelemetry) performance.result(aiSettings.profile, true);
+                var kit = engagementKit != null ? engagementKit : learningKit();
+                if (kit != null) combatBrain.recordKitOutcome(kit, true,
+                        engagementDealt, engagementTaken);
+                engagementDealt = engagementTaken = 0;
+                engagementKit = null;
                 target = null;
             }
         }
@@ -142,6 +161,9 @@ public final class SwordAutopilot extends Module {
         if (next != null) lastTargetHealth = next.getHealth();
         if (next != target) {
             target = next;
+            yawVelocity = pitchVelocity = 0;
+            engagementDealt = engagementTaken = 0;
+            engagementKit = null;
             if (target != null && aiSettings.trainingTelemetry) performance.engagement(aiSettings.profile);
             reaction = reactionDelay();
             if (target != null) lastTargetHealth = target.getHealth();
@@ -149,6 +171,11 @@ public final class SwordAutopilot extends Module {
         if (target == null) { release(mc); status = "searching"; return; }
         if (reaction > 0) { reaction--; release(mc); status = "reacting"; return; }
 
+        double distance = player.distanceTo(target);
+        Weapon mode = weapon == Weapon.MIXED ? choose(player, distance) : weapon;
+        engagementKit = learningKit(mode);
+        combatBrain.setActiveKit(engagementKit);
+        combatBrain.update(player, target, aiSettings.profile.preferredRange);
         if (--strafeTicks <= 0) {
             boolean competitive = ht1 || aiSettings.personality == AiSettings.Personality.HT1_COMPETITIVE
                     || style.name().startsWith("HT1_");
@@ -188,9 +215,7 @@ public final class SwordAutopilot extends Module {
             errorYaw = random.nextGaussian() * config.aimError * precision;
             errorPitch = random.nextGaussian() * config.aimError * precision * 0.5;
         }
-        double distance = player.distanceTo(target);
         if (windCooldown > 0) windCooldown--;
-        Weapon mode = weapon == Weapon.MIXED ? choose(player, distance) : weapon;
         if (mode.ordinal() >= Weapon.CRYSTAL.ordinal()) {
             // Release movement only, so bows stay drawn between ticks.
             boolean using = mc.options.keyUse.isDown();
@@ -211,6 +236,8 @@ public final class SwordAutopilot extends Module {
             status = "no sword in hotbar";
             return;
         }
+        var movementIntent = combatBrain.movementIntent(true);
+        if (movementIntent.strafeDirection() != 0) strafeDir = movementIntent.strafeDirection();
         aim(player, target);
         double retreatAt = switch (aiSettings.personality) {
             case AGGRESSIVE -> 4;
@@ -285,6 +312,20 @@ public final class SwordAutopilot extends Module {
         } else if (distance <= config.attackRange + 0.5) {
             attack(mc, player);
         }
+    }
+
+    private com.fr4st.client.brain.learning.KitLearning.Kit learningKit() {
+        return learningKit(weapon);
+    }
+
+    private com.fr4st.client.brain.learning.KitLearning.Kit learningKit(Weapon selected) {
+        return switch (selected) {
+            case MACE -> com.fr4st.client.brain.learning.KitLearning.Kit.MACE;
+            case ROCKET_MACE -> com.fr4st.client.brain.learning.KitLearning.Kit.ROCKET_MACE;
+            case SPEED_MACE -> com.fr4st.client.brain.learning.KitLearning.Kit.SPEED_MACE;
+            case SPEAR_ELYTRA -> com.fr4st.client.brain.learning.KitLearning.Kit.SPEAR_MACE;
+            default -> null;
+        };
     }
 
     private double[] neuralFeatures(LocalPlayer player, LivingEntity enemy, double distance) {
@@ -486,14 +527,17 @@ public final class SwordAutopilot extends Module {
             status = "no axe in hotbar";
             return;
         }
+        var intent = combatBrain.movementIntent(true);
+        if (intent.strafeDirection() != 0) strafeDir = intent.strafeDirection();
         aim(player, target);
         // Zombies do not use player shields: keep the axe profile focused on safe melee spacing.
-        boolean tooClose = distance < 2.0;
-        boolean approaching = distance > Math.min(aiSettings.profile.preferredRange, config.attackRange);
+        boolean tooClose = distance < 2.0 || intent.retreat();
+        boolean approaching = distance > Math.min(aiSettings.profile.preferredRange, config.attackRange)
+                || intent.approach();
         mc.options.keyUp.setDown(approaching && !tooClose);
         mc.options.keyDown.setDown(tooClose);
-        mc.options.keyLeft.setDown(distance < 5.0 && strafeDir < 0);
-        mc.options.keyRight.setDown(distance < 5.0 && strafeDir > 0);
+        mc.options.keyLeft.setDown(distance < 5.0 && intent.strafeDirection() < 0);
+        mc.options.keyRight.setDown(distance < 5.0 && intent.strafeDirection() > 0);
         mc.options.keySprint.setDown(approaching && !tooClose);
         status = tooClose ? "repositioning" : "axe";
         if (target.isBlocking()) {
@@ -508,16 +552,21 @@ public final class SwordAutopilot extends Module {
     private void fists(Minecraft mc, LocalPlayer player, double distance, boolean sumo) {
         release(mc);
         select(player, ItemStack::isEmpty);
+        var intent = combatBrain.movementIntent(!sumo || safe(mc, player,
+                new Vec3(-Math.sin(Math.toRadians(player.getYRot())), 0,
+                        Math.cos(Math.toRadians(player.getYRot())))));
+        if (intent.strafeDirection() != 0) strafeDir = intent.strafeDirection();
         aim(player, target);
         if (tapTicks > 0) tapTicks--;
-        boolean forward = distance > aiSettings.profile.preferredRange - 0.4 && tapTicks == 0;
+        boolean forward = (distance > aiSettings.profile.preferredRange - 0.4
+                || intent.approach()) && tapTicks == 0 && !intent.retreat();
         double yaw = Math.toRadians(player.getYRot());
         Vec3 ahead = new Vec3(-Math.sin(yaw), 0, Math.cos(yaw));
         Vec3 side = new Vec3(ahead.z, 0, -ahead.x);
         mc.options.keyUp.setDown(forward && (!sumo || safe(mc, player, ahead)));
         mc.options.keySprint.setDown(forward);
-        mc.options.keyLeft.setDown(strafeDir < 0 && (!sumo || safe(mc, player, side)));
-        mc.options.keyRight.setDown(strafeDir > 0 && (!sumo || safe(mc, player, side.scale(-1))));
+        mc.options.keyLeft.setDown(intent.strafeDirection() < 0 && (!sumo || safe(mc, player, side)));
+        mc.options.keyRight.setDown(intent.strafeDirection() > 0 && (!sumo || safe(mc, player, side.scale(-1))));
         status = sumo ? "sumo" : "boxing";
         if (mc.hitResult instanceof EntityHitResult hit && hit.getEntity() == target
                 && player.getAttackStrengthScale(0) >= 0.95f) {
@@ -545,13 +594,7 @@ public final class SwordAutopilot extends Module {
     }
 
     private boolean select(LocalPlayer player, Predicate<ItemStack> wanted) {
-        for (int slot = 0; slot < 9; slot++) {
-            if (wanted.test(player.getInventory().getItem(slot))) {
-                player.getInventory().setSelectedSlot(slot);
-                return true;
-            }
-        }
-        return false;
+        return combatBrain.selectEquipment(player, wanted);
     }
 
     private void attack(Minecraft mc, LocalPlayer player) { attack(mc, player, 0.95f); }
@@ -570,52 +613,60 @@ public final class SwordAutopilot extends Module {
     private void mace(Minecraft mc, LocalPlayer player, double distance) {
         release(mc);
         var technique = aiSettings.maceTechnique;
-        boolean falling = !player.onGround() && player.getDeltaMovement().y < 0 && player.fallDistance > 1.2;
-        boolean targetAirborne = !target.onGround();
+        CombatBrain.Snapshot combat = combatBrain.snapshot();
+        boolean countering = technique == AiSettings.MaceTechnique.COUNTER && target.swinging;
+        boolean heightMode = technique == AiSettings.MaceTechnique.HEIGHT_CONTROL;
+        boolean ht1Mode = technique == AiSettings.MaceTechnique.HT1;
         if (!select(player, st -> st.is(Items.MACE))) {
             if (!select(player, st -> st.is(Items.WIND_CHARGE))) { status = "no mace or wind charge"; return; }
         }
+        var plan = macePlanner.decide(combat, distance, player.onGround(),
+                player.getDeltaMovement().y, player.fallDistance, windCooldown == 0,
+                countering, heightMode, ht1Mode);
         aim(player, target);
-        boolean useWind = switch (technique) {
-            case WIND_CHARGE -> player.onGround() && distance < 5;
-            case SMASH_CHAIN -> player.onGround() && distance < 4 && !targetAirborne;
-            case HEIGHT_CONTROL -> player.onGround() && distance < 7;
-            case COUNTER -> player.onGround() && distance < 4 && target.swinging;
-            case HT1 -> player.onGround() && distance >= 3.2 && distance < 6
-                    && !targetAirborne && !target.swinging;
-        };
-        if (useWind && windCooldown == 0 && select(player, st -> st.is(Items.WIND_CHARGE))) {
+        if (plan.useWindCharge() && select(player, st -> st.is(Items.WIND_CHARGE))) {
             status = "mace launch: " + technique.name().toLowerCase();
             player.setXRot(90);
             player.jumpFromGround();
             mc.gameMode.useItem(player, InteractionHand.MAIN_HAND);
-            windCooldown = technique == AiSettings.MaceTechnique.HT1 ? 38 : 50;
+            windCooldown = ht1Mode ? 38 : 50;
             return;
         }
         if (!select(player, st -> st.is(Items.MACE))) { status = "no mace in hotbar"; return; }
-        boolean countering = technique == AiSettings.MaceTechnique.COUNTER && target.swinging;
-        boolean heightMode = technique == AiSettings.MaceTechnique.HEIGHT_CONTROL;
-        double approachRange = technique == AiSettings.MaceTechnique.HT1 ? 2.6
-                : countering ? 3.2 : heightMode ? 2.2 : 1.8;
-        mc.options.keyUp.setDown(distance > approachRange);
-        mc.options.keyDown.setDown(countering && distance < 3.0);
-        mc.options.keyLeft.setDown(!falling && strafeDir < 0);
-        mc.options.keyRight.setDown(!falling && strafeDir > 0);
-        mc.options.keySprint.setDown(!countering);
+        Vec3 forward = new Vec3(-Math.sin(Math.toRadians(player.getYRot())), 0,
+                Math.cos(Math.toRadians(player.getYRot())));
+        boolean edgeSafe = !aiSettings.edgeSafety || !aiSettings.profile.arenaAwareness || safe(mc, player, forward);
+        var intent = combatBrain.movementIntent(edgeSafe);
+        int adaptiveStrafe = intent.strafeDirection() != 0 ? intent.strafeDirection() : strafeDir;
+        boolean retreat = plan.action() == com.fr4st.client.brain.MacePlanner.Action.RETREAT || intent.retreat();
+        mc.options.keyUp.setDown(edgeSafe && !retreat && distance > plan.approachRange());
+        mc.options.keyDown.setDown(!edgeSafe || retreat);
+        mc.options.keyLeft.setDown(!combat.fallingStrikeWindow() && adaptiveStrafe < 0
+                && (!aiSettings.edgeSafety || safe(mc, player, new Vec3(forward.z, 0, -forward.x))));
+        mc.options.keyRight.setDown(!combat.fallingStrikeWindow() && adaptiveStrafe > 0
+                && (!aiSettings.edgeSafety || safe(mc, player, new Vec3(-forward.z, 0, forward.x))));
+        mc.options.keySprint.setDown(edgeSafe && !retreat && !countering
+                && (combatBrain.shouldPressure() || distance > plan.approachRange() + 0.6));
         if (heightMode && player.onGround() && distance < 5 && player.getDeltaMovement().y <= 0)
             mc.options.keyJump.setDown(true);
-        status = falling ? "mace smash window" : countering ? "mace counter spacing" : "mace positioning";
-        if (falling && distance < 4.8 && target.isBlocking() && select(player, st -> st.is(ItemTags.AXES))) {
+        status = switch (plan.action()) {
+            case LAUNCH -> "mace launch";
+            case STRIKE -> "mace smash window";
+            case APPROACH -> "mace approaching";
+            case RETREAT -> "mace defensive reset";
+            case HOLD -> countering ? "mace counter spacing" : "mace holding range";
+        };
+        if (target.isBlocking() && has(player, st -> st.is(ItemTags.AXES))
+                && combatBrain.techniqueEligible(com.fr4st.client.brain.TechniqueEngine.Technique.SNEAK_STUNSLAMMING, true, true)
+                && select(player, st -> st.is(ItemTags.AXES))) {
             status = "stun slam";
             attack(mc, player, 0.0f);
             return;
         }
-        // Swapping slots resets the cooldown, so a real smash does not wait for charge.
-        if (falling && distance < 4.8) attack(mc, player, player.fallDistance > 1.5 ? 0.0f : 0.5f);
-        else if (technique == AiSettings.MaceTechnique.HT1 && !player.onGround()
-                && player.getDeltaMovement().y < 0 && player.fallDistance > 0.8f
-                && distance < 4.8) attack(mc, player, 0.5f);
+        // Final attack validation still requires the target to be under the crosshair.
+        if (plan.commitStrike()) attack(mc, player, player.fallDistance > 1.5 ? 0.0f : 0.5f);
     }
+
     /** Spear techniques: charge pressure, reach management, air-drain practice and HT1 blend. */
     private void spear(Minecraft mc, LocalPlayer player, double distance) {
         if (!select(player, st -> st.is(ItemTags.SPEARS))) {
@@ -638,7 +689,7 @@ public final class SwordAutopilot extends Module {
             case REACH_CONTROL -> distance > 4.2;
             case DISENGAGE -> distance > 5.5 || target.swinging && distance < 3.2;
             case HT1 -> distance > 4.5 || targetAirborne && distance > 3.0;
-        };
+        } || combatBrain.shouldChargeSpear();
         boolean backOff = switch (technique) {
             case AIR_DRAIN -> !charge && distance < 2.7;
             case CHARGE_PRESSURE -> false;
@@ -646,12 +697,21 @@ public final class SwordAutopilot extends Module {
             case DISENGAGE -> target.swinging && distance < 4.0;
             case HT1 -> distance < 2.8 || target.swinging && distance < 3.2;
         };
+        Vec3 forward = new Vec3(-Math.sin(Math.toRadians(player.getYRot())), 0,
+                Math.cos(Math.toRadians(player.getYRot())));
+        boolean edgeSafe = !aiSettings.edgeSafety || !aiSettings.profile.arenaAwareness
+                || safe(mc, player, forward);
+        var movement = combatBrain.movementIntent(edgeSafe);
+        int adaptiveStrafe = movement.strafeDirection() != 0 ? movement.strafeDirection() : strafeDir;
         mc.options.keyUse.setDown(charge);
-        mc.options.keyUp.setDown(!backOff && (charge || distance > (reach ? 4.0 : 3.7)));
-        mc.options.keyDown.setDown(backOff);
-        mc.options.keySprint.setDown(pressure || ht1Mode ? charge : charge && !disengage);
-        mc.options.keyLeft.setDown(!charge && strafeDir < 0);
-        mc.options.keyRight.setDown(!charge && strafeDir > 0);
+        mc.options.keyUp.setDown(edgeSafe && !backOff
+                && (charge || distance > (reach ? 4.0 : 3.7)));
+        mc.options.keyDown.setDown(!edgeSafe || backOff);
+        mc.options.keySprint.setDown(edgeSafe && (pressure || ht1Mode ? charge : charge && !disengage));
+        mc.options.keyLeft.setDown(!charge && adaptiveStrafe < 0
+                && (!aiSettings.edgeSafety || safe(mc, player, new Vec3(forward.z, 0, -forward.x))));
+        mc.options.keyRight.setDown(!charge && adaptiveStrafe > 0
+                && (!aiSettings.edgeSafety || safe(mc, player, new Vec3(-forward.z, 0, forward.x))));
         status = charge ? (airDrain && targetAirborne ? "air-drain charge" : "spear charging")
                 : backOff ? "spear disengage" : reach ? "reach control" : "spear jab range";
         Vec3 toTarget = target.getBoundingBox().getCenter().subtract(player.getEyePosition()).normalize();
@@ -669,13 +729,21 @@ public final class SwordAutopilot extends Module {
         Vec3 d = predicted.add(0, entity.getBbHeight() * 0.7, 0).subtract(player.getEyePosition());
         double yaw = Math.toDegrees(Math.atan2(d.z, d.x)) - 90 + errorYaw;
         double pitch = -Math.toDegrees(Math.atan2(d.y, Math.hypot(d.x, d.z))) + errorPitch;
-        player.setYRot(player.getYRot() + step(Mth.wrapDegrees((float) yaw - player.getYRot())));
-        player.setXRot(Mth.clamp(player.getXRot() + step((float) pitch - player.getXRot()), -90, 90));
+        float yawDelta = Mth.wrapDegrees((float) yaw - player.getYRot());
+        float pitchDelta = (float) pitch - player.getXRot();
+        yawVelocity = smoothTurn(yawDelta, yawVelocity);
+        pitchVelocity = smoothTurn(pitchDelta, pitchVelocity);
+        player.setYRot(player.getYRot() + yawVelocity);
+        player.setXRot(Mth.clamp(player.getXRot() + pitchVelocity, -90, 90));
     }
 
-    private float step(float delta) {
-        float max = (float) config.turnSpeed * (ht1 ? 2 : 1);
-        return Mth.clamp(delta * 0.45f, -max, max);
+    private float smoothTurn(float delta, float velocity) {
+        float maxSpeed = (float) config.turnSpeed * (ht1 ? 1.7f : 1.0f);
+        float desired = Mth.clamp(delta * 0.28f, -maxSpeed, maxSpeed);
+        float acceleration = Math.max(0.35f, maxSpeed * 0.22f);
+        float next = velocity + Mth.clamp(desired - velocity, -acceleration, acceleration);
+        if (Math.abs(delta) < 0.25f) next *= 0.55f;
+        return Mth.clamp(next, -maxSpeed, maxSpeed);
     }
 
     private void release(Minecraft mc) {
@@ -688,6 +756,8 @@ public final class SwordAutopilot extends Module {
     @Override
     protected void onDisable(Minecraft mc) {
         target = null;
+        yawVelocity = pitchVelocity = 0;
+        combatBrain.reset();
         stats.save();
         performance.save();
         aiSettings.save();
