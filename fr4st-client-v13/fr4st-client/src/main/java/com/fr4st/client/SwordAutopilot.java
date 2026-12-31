@@ -508,14 +508,17 @@ public final class SwordAutopilot extends Module {
             status = "no axe in hotbar";
             return;
         }
+        var intent = combatBrain.movementIntent(true);
+        if (intent.strafeDirection() != 0) strafeDir = intent.strafeDirection();
         aim(player, target);
         // Zombies do not use player shields: keep the axe profile focused on safe melee spacing.
-        boolean tooClose = distance < 2.0;
-        boolean approaching = distance > Math.min(aiSettings.profile.preferredRange, config.attackRange);
+        boolean tooClose = distance < 2.0 || intent.retreat();
+        boolean approaching = distance > Math.min(aiSettings.profile.preferredRange, config.attackRange)
+                || intent.approach();
         mc.options.keyUp.setDown(approaching && !tooClose);
         mc.options.keyDown.setDown(tooClose);
-        mc.options.keyLeft.setDown(distance < 5.0 && strafeDir < 0);
-        mc.options.keyRight.setDown(distance < 5.0 && strafeDir > 0);
+        mc.options.keyLeft.setDown(distance < 5.0 && intent.strafeDirection() < 0);
+        mc.options.keyRight.setDown(distance < 5.0 && intent.strafeDirection() > 0);
         mc.options.keySprint.setDown(approaching && !tooClose);
         status = tooClose ? "repositioning" : "axe";
         if (target.isBlocking()) {
@@ -530,16 +533,21 @@ public final class SwordAutopilot extends Module {
     private void fists(Minecraft mc, LocalPlayer player, double distance, boolean sumo) {
         release(mc);
         select(player, ItemStack::isEmpty);
+        var intent = combatBrain.movementIntent(!sumo || safe(mc, player,
+                new Vec3(-Math.sin(Math.toRadians(player.getYRot())), 0,
+                        Math.cos(Math.toRadians(player.getYRot())))));
+        if (intent.strafeDirection() != 0) strafeDir = intent.strafeDirection();
         aim(player, target);
         if (tapTicks > 0) tapTicks--;
-        boolean forward = distance > aiSettings.profile.preferredRange - 0.4 && tapTicks == 0;
+        boolean forward = (distance > aiSettings.profile.preferredRange - 0.4
+                || intent.approach()) && tapTicks == 0 && !intent.retreat();
         double yaw = Math.toRadians(player.getYRot());
         Vec3 ahead = new Vec3(-Math.sin(yaw), 0, Math.cos(yaw));
         Vec3 side = new Vec3(ahead.z, 0, -ahead.x);
         mc.options.keyUp.setDown(forward && (!sumo || safe(mc, player, ahead)));
         mc.options.keySprint.setDown(forward);
-        mc.options.keyLeft.setDown(strafeDir < 0 && (!sumo || safe(mc, player, side)));
-        mc.options.keyRight.setDown(strafeDir > 0 && (!sumo || safe(mc, player, side.scale(-1))));
+        mc.options.keyLeft.setDown(intent.strafeDirection() < 0 && (!sumo || safe(mc, player, side)));
+        mc.options.keyRight.setDown(intent.strafeDirection() > 0 && (!sumo || safe(mc, player, side.scale(-1))));
         status = sumo ? "sumo" : "boxing";
         if (mc.hitResult instanceof EntityHitResult hit && hit.getEntity() == target
                 && player.getAttackStrengthScale(0) >= 0.95f) {
