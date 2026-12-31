@@ -73,8 +73,8 @@ public final class CombatBrain {
         boolean playerAirborne = !player.onGround();
         boolean fallingStrike = playerAirborne && player.getDeltaMovement().y < -0.08
                 && player.fallDistance > 1.0 && distance < 5.2;
-        boolean opening = target.swinging || target.hurtTime > 0
-                || targetAirborne && !playerAirborne;
+        // A target's active swing is a threat signal, not a punish opening.
+        boolean opening = target.hurtTime > 0 || targetAirborne && !playerAirborne;
         double healthRatio = player.getHealth() / Math.max(1.0f, player.getMaxHealth());
 
         CombatState state = new CombatState(distance, smoothRangeError, smoothClosing,
