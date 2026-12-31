@@ -549,13 +549,7 @@ public final class SwordAutopilot extends Module {
     }
 
     private boolean select(LocalPlayer player, Predicate<ItemStack> wanted) {
-        for (int slot = 0; slot < 9; slot++) {
-            if (wanted.test(player.getInventory().getItem(slot))) {
-                player.getInventory().setSelectedSlot(slot);
-                return true;
-            }
-        }
-        return false;
+        return combatBrain.selectEquipment(player, wanted);
     }
 
     private void attack(Minecraft mc, LocalPlayer player) { attack(mc, player, 0.95f); }
