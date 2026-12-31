@@ -4,6 +4,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import java.util.UUID;
+import java.util.EnumMap;
 import com.fr4st.client.brain.learning.KitLearning;
 import com.fr4st.client.brain.learning.PerformanceMemory;
 
@@ -34,7 +35,9 @@ public final class CombatBrain {
     private final TechniqueEngine techniqueEngine = new TechniqueEngine();
     private final EquipmentManager equipmentManager = new EquipmentManager();
     private final KitLearning kitLearning = new KitLearning();
-    private final PerformanceMemory performanceMemory = new PerformanceMemory();
+    private final EnumMap<KitLearning.Kit, PerformanceMemory> kitMemories =
+            new EnumMap<>(KitLearning.Kit.class);
+    private KitLearning.Kit activeKit;
     private UUID trackedTarget;
     private TargetTracker.Prediction latestPrediction;
     private int phaseTicks;
@@ -84,7 +87,7 @@ public final class CombatBrain {
                 target.swinging, fallingStrike, opening, prediction.lateralBias(),
                 prediction.directionChanges(), prediction.swingCadence(),
                 prediction.ticksSinceSwing(), prediction.aggression());
-        performanceMemory.observe(alignment, smoothRangeError, 0.0);
+        if (activeKit != null) memory(activeKit).observe(alignment, smoothRangeError, 0.0);
         Phase proposed = decisionEngine.decide(state, preferredRange);
         // Require a phase to persist briefly before switching, except for urgent defensive
         // and confirmed falling-hit states. This prevents noisy one-tick oscillation.
@@ -120,20 +123,34 @@ public final class CombatBrain {
 
     /** Small bounded correction; it cannot override a kit's own validated range. */
     public double rangeCorrection() {
-        return Math.max(-0.65, Math.min(0.65, -smoothRangeError * 0.18));
+        double learnedTrade = activeKit == null ? 0 : memory(activeKit).damageTrade();
+        double caution = learnedTrade < -1.0 ? 0.08 : learnedTrade > 1.0 ? -0.04 : 0.0;
+        return Math.max(-0.65, Math.min(0.65, -smoothRangeError * 0.18 + caution));
     }
 
     public void recordKitOutcome(KitLearning.Kit kit, boolean success,
                                  double damageDealt, double damageTaken) {
         kitLearning.observe(kit, success, damageDealt, damageTaken);
-        performanceMemory.observe(latest.alignment(), latest.rangeError(), damageDealt - damageTaken);
+        memory(kit).observe(latest.alignment(), latest.rangeError(), damageDealt - damageTaken);
     }
 
     public KitLearning.Summary kitSummary(KitLearning.Kit kit) {
         return kitLearning.summary(kit);
     }
 
-    public PerformanceMemory performanceMemory() { return performanceMemory; }
+    public void setActiveKit(KitLearning.Kit kit) { activeKit = kit; }
+
+    public PerformanceMemory performanceMemory() {
+        return activeKit == null ? null : memory(activeKit);
+    }
+
+    public PerformanceMemory performanceMemory(KitLearning.Kit kit) {
+        return kit == null ? null : memory(kit);
+    }
+
+    private PerformanceMemory memory(KitLearning.Kit kit) {
+        return kitMemories.computeIfAbsent(kit, ignored -> new PerformanceMemory());
+    }
 
     public boolean selectEquipment(LocalPlayer player, java.util.function.Predicate<net.minecraft.world.item.ItemStack> wanted) {
         return equipmentManager.select(player, wanted);
