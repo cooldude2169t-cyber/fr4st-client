@@ -11,13 +11,14 @@ import java.util.Map;
 
 /**
  * A saved, manual practice checklist. It does not control bots or change combat behaviour.
- * Each kit is reviewed in order, with three independently tracked bot slots per kit.
+ * Each profile has three independently tracked review slots.
  */
 public final class KitTrainingQueue {
     private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("fr4st-kit-queue.json");
     private static final int BOTS_PER_KIT = 3;
 
     public int kitIndex;
+    /** Number of completed slots in the currently selected profile (0 through 3). */
     public int botIndex;
     public Map<String, Integer> completedByKit = new LinkedHashMap<>();
 
@@ -27,7 +28,6 @@ public final class KitTrainingQueue {
                 KitTrainingQueue queue = new GsonBuilder().create()
                         .fromJson(Files.readString(FILE), KitTrainingQueue.class);
                 if (queue != null) {
-                    if (queue.completedByKit == null) queue.completedByKit = new LinkedHashMap<>();
                     queue.normalize();
                     return queue;
                 }
@@ -46,20 +46,35 @@ public final class KitTrainingQueue {
     }
 
     public int completedForCurrentKit() {
-        return Math.max(0, Math.min(BOTS_PER_KIT,
-                completedByKit.getOrDefault(currentKit().name(), 0)));
+        return clamp(completedByKit.getOrDefault(currentKit().name(), 0), 0, BOTS_PER_KIT);
+    }
+
+    public int totalCompletedBots() {
+        int total = 0;
+        for (AiProfile profile : AiProfile.values()) {
+            total += clamp(completedByKit.getOrDefault(profile.name(), 0), 0, BOTS_PER_KIT);
+        }
+        return total;
+    }
+
+    public int totalBots() {
+        return AiProfile.values().length * BOTS_PER_KIT;
+    }
+
+    public boolean currentKitComplete() {
+        return completedForCurrentKit() == BOTS_PER_KIT;
     }
 
     public void completeCurrentBot() {
         String key = currentKit().name();
-        int completed = Math.min(BOTS_PER_KIT, completedForCurrentKit() + 1);
-        completedByKit.put(key, completed);
+        int completed = completedForCurrentKit();
         if (completed < BOTS_PER_KIT) {
-            botIndex = completed;
-        } else {
-            kitIndex = (kitIndex + 1) % AiProfile.values().length;
-            botIndex = completedForCurrentKit();
+            completedByKit.put(key, completed + 1);
         }
+        if (completedByKit.getOrDefault(key, 0) >= BOTS_PER_KIT) {
+            advanceToNextIncompleteKit();
+        }
+        botIndex = completedForCurrentKit();
         save();
     }
 
@@ -75,6 +90,20 @@ public final class KitTrainingQueue {
         save();
     }
 
+    private void advanceToNextIncompleteKit() {
+        AiProfile[] kits = AiProfile.values();
+        for (int offset = 1; offset <= kits.length; offset++) {
+            int candidate = (kitIndex + offset) % kits.length;
+            int completed = clamp(completedByKit.getOrDefault(kits[candidate].name(), 0),
+                    0, BOTS_PER_KIT);
+            if (completed < BOTS_PER_KIT) {
+                kitIndex = candidate;
+                return;
+            }
+        }
+        // Every profile is complete; leave the completed profile selected.
+    }
+
     public void save() {
         try {
             normalize();
@@ -86,8 +115,22 @@ public final class KitTrainingQueue {
     }
 
     private void normalize() {
-        kitIndex = Math.floorMod(kitIndex, AiProfile.values().length);
-        botIndex = Math.max(0, Math.min(BOTS_PER_KIT - 1, botIndex));
+        AiProfile[] kits = AiProfile.values();
+        kitIndex = Math.floorMod(kitIndex, kits.length);
         if (completedByKit == null) completedByKit = new LinkedHashMap<>();
+
+        Map<String, Integer> clean = new LinkedHashMap<>();
+        for (AiProfile profile : kits) {
+            Integer value = completedByKit.get(profile.name());
+            if (value != null && value > 0) {
+                clean.put(profile.name(), clamp(value, 0, BOTS_PER_KIT));
+            }
+        }
+        completedByKit = clean;
+        botIndex = completedForCurrentKit();
+    }
+
+    private static int clamp(int value, int min, int max) {
+        return Math.max(min, Math.min(max, value));
     }
 }
