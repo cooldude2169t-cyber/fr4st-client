@@ -21,6 +21,7 @@ import java.util.Random;
 public final class SwordAutopilot extends Module {
     private final Config config;
     private final Advanced advanced;
+    private final CombatBrain combatBrain = new CombatBrain();
     private final SwordNeuralPolicy neuralPolicy = SwordNeuralPolicy.load();
     private final SwordSelfPlayTrainer neuralTrainer = new SwordSelfPlayTrainer();
     private SwordSelfPlayTrainer.Session trainingSession;
@@ -189,6 +190,7 @@ public final class SwordAutopilot extends Module {
             errorPitch = random.nextGaussian() * config.aimError * precision * 0.5;
         }
         double distance = player.distanceTo(target);
+        combatBrain.update(player, target, aiSettings.profile.preferredRange);
         if (windCooldown > 0) windCooldown--;
         Weapon mode = weapon == Weapon.MIXED ? choose(player, distance) : weapon;
         if (mode.ordinal() >= Weapon.CRYSTAL.ordinal()) {
@@ -570,8 +572,9 @@ public final class SwordAutopilot extends Module {
     private void mace(Minecraft mc, LocalPlayer player, double distance) {
         release(mc);
         var technique = aiSettings.maceTechnique;
-        boolean falling = !player.onGround() && player.getDeltaMovement().y < 0 && player.fallDistance > 1.2;
-        boolean targetAirborne = !target.onGround();
+        CombatBrain.Snapshot combat = combatBrain.snapshot();
+        boolean falling = combat.fallingStrikeWindow();
+        boolean targetAirborne = combat.targetAirborne();
         if (!select(player, st -> st.is(Items.MACE))) {
             if (!select(player, st -> st.is(Items.WIND_CHARGE))) { status = "no mace or wind charge"; return; }
         }
@@ -595,8 +598,10 @@ public final class SwordAutopilot extends Module {
         if (!select(player, st -> st.is(Items.MACE))) { status = "no mace in hotbar"; return; }
         boolean countering = technique == AiSettings.MaceTechnique.COUNTER && target.swinging;
         boolean heightMode = technique == AiSettings.MaceTechnique.HEIGHT_CONTROL;
-        double approachRange = technique == AiSettings.MaceTechnique.HT1 ? 2.6
+        double baseApproachRange = technique == AiSettings.MaceTechnique.HT1 ? 2.6
                 : countering ? 3.2 : heightMode ? 2.2 : 1.8;
+        double approachRange = Math.max(1.4, Math.min(3.6,
+                baseApproachRange + combatBrain.rangeCorrection()));
         mc.options.keyUp.setDown(distance > approachRange);
         mc.options.keyDown.setDown(countering && distance < 3.0);
         mc.options.keyLeft.setDown(!falling && strafeDir < 0);
@@ -638,7 +643,7 @@ public final class SwordAutopilot extends Module {
             case REACH_CONTROL -> distance > 4.2;
             case DISENGAGE -> distance > 5.5 || target.swinging && distance < 3.2;
             case HT1 -> distance > 4.5 || targetAirborne && distance > 3.0;
-        };
+        } || combatBrain.shouldChargeSpear();
         boolean backOff = switch (technique) {
             case AIR_DRAIN -> !charge && distance < 2.7;
             case CHARGE_PRESSURE -> false;
@@ -688,6 +693,7 @@ public final class SwordAutopilot extends Module {
     @Override
     protected void onDisable(Minecraft mc) {
         target = null;
+        combatBrain.reset();
         stats.save();
         performance.save();
         aiSettings.save();
