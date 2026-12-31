@@ -29,6 +29,7 @@ public final class CombatBrain {
     private final TargetTracker targetTracker = new TargetTracker();
     private final MovementBrain movementBrain = new MovementBrain();
     private final TechniqueEngine techniqueEngine = new TechniqueEngine();
+    private final EquipmentManager equipmentManager = new EquipmentManager();
     private UUID trackedTarget;
     private int phaseTicks;
 
@@ -100,6 +101,10 @@ public final class CombatBrain {
     /** Small bounded correction; it cannot override a kit's own validated range. */
     public double rangeCorrection() {
         return Math.max(-0.65, Math.min(0.65, -smoothRangeError * 0.18));
+    }
+
+    public boolean selectEquipment(LocalPlayer player, java.util.function.Predicate<net.minecraft.world.item.ItemStack> wanted) {
+        return equipmentManager.select(player, wanted);
     }
 
     public MovementBrain.Intent movementIntent(boolean edgeSafe) {
