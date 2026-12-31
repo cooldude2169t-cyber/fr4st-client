@@ -1,5 +1,5 @@
 plugins { id 'net.fabricmc.fabric-loom-remap' version '1.14-SNAPSHOT' }
-version = '0.3.3'
+version = '3.4'
 group = 'com.fr4st'
 
 base {
