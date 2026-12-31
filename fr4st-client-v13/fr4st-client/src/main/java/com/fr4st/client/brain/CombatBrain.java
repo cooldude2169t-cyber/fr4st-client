@@ -4,6 +4,7 @@ package com.fr4st.client.brain;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
+import java.util.UUID;
 
 /**
  * Shared, deterministic combat-state estimator used by every melee/aerial kit.
@@ -26,12 +27,23 @@ public final class CombatBrain {
     private long samples;
     private final DecisionEngine decisionEngine = new DecisionEngine();
     private final TargetTracker targetTracker = new TargetTracker();
+    private final MovementBrain movementBrain = new MovementBrain();
+    private final TechniqueEngine techniqueEngine = new TechniqueEngine();
+    private UUID trackedTarget;
+    private int phaseTicks;
 
     public Snapshot update(LocalPlayer player, LivingEntity target, double preferredRange) {
         if (player == null || target == null || !target.isAlive()) {
+            trackedTarget = null;
+            resetSmoothing();
             latest = new Snapshot(Phase.SEARCH, 0, preferredRange, 0, 0, 0, 0,
                     false, false, false, false, false, 1);
             return latest;
+        }
+
+        if (!target.getUUID().equals(trackedTarget)) {
+            trackedTarget = target.getUUID();
+            resetSmoothing();
         }
 
         Vec3 toTarget = target.getBoundingBox().getCenter().subtract(player.getEyePosition());
@@ -61,7 +73,21 @@ public final class CombatBrain {
         CombatState state = new CombatState(distance, smoothRangeError, smoothClosing,
                 smoothLateral, alignment, healthRatio, targetAirborne, playerAirborne,
                 target.swinging, fallingStrike, opening);
-        Phase phase = decisionEngine.decide(state, preferredRange);
+        Phase proposed = decisionEngine.decide(state, preferredRange);
+        // Require a phase to persist briefly before switching, except for urgent defensive
+        // and confirmed falling-hit states. This prevents noisy one-tick oscillation.
+        if (proposed == latest.phase()) {
+            phaseTicks = Math.min(phaseTicks + 1, 20);
+        } else if (proposed == Phase.DEFEND || proposed == Phase.DISENGAGE
+                || proposed == Phase.COMMIT && fallingStrike) {
+            phaseTicks = 0;
+        } else if (phaseTicks >= 2 || latest.phase() == Phase.SEARCH) {
+            phaseTicks = 0;
+        } else {
+            proposed = latest.phase();
+            phaseTicks++;
+        }
+        Phase phase = proposed;
 
         latest = new Snapshot(phase, distance, preferredRange, smoothRangeError,
                 smoothClosing, smoothLateral, alignment, targetAirborne, playerAirborne,
@@ -74,6 +100,23 @@ public final class CombatBrain {
     /** Small bounded correction; it cannot override a kit's own validated range. */
     public double rangeCorrection() {
         return Math.max(-0.65, Math.min(0.65, -smoothRangeError * 0.18));
+    }
+
+    public MovementBrain.Intent movementIntent(boolean edgeSafe) {
+        CombatState state = new CombatState(latest.distance(), latest.rangeError(),
+                latest.targetClosingSpeed(), latest.lateralSpeed(), latest.alignment(),
+                latest.healthRatio(), latest.targetAirborne(), latest.playerAirborne(),
+                latest.targetSwinging(), latest.fallingStrikeWindow(), latest.opening());
+        return movementBrain.decide(state, latest.preferredRange(), edgeSafe);
+    }
+
+    public boolean techniqueEligible(TechniqueEngine.Technique technique,
+                                     boolean hasRequiredItems, boolean cooldownReady) {
+        CombatState state = new CombatState(latest.distance(), latest.rangeError(),
+                latest.targetClosingSpeed(), latest.lateralSpeed(), latest.alignment(),
+                latest.healthRatio(), latest.targetAirborne(), latest.playerAirborne(),
+                latest.targetSwinging(), latest.fallingStrikeWindow(), latest.opening());
+        return techniqueEngine.eligible(technique, state, hasRequiredItems, cooldownReady);
     }
 
     public boolean shouldPressure() {
@@ -93,10 +136,16 @@ public final class CombatBrain {
                 || latest.targetAirborne() && latest.distance() > latest.preferredRange() - 0.4;
     }
 
-    public void reset() {
+    private void resetSmoothing() {
         samples = 0;
         smoothRangeError = smoothClosing = smoothLateral = 0;
         targetTracker.reset();
+        phaseTicks = 0;
+    }
+
+    public void reset() {
+        resetSmoothing();
+        trackedTarget = null;
         latest = new Snapshot(Phase.SEARCH, 0, 3, 0, 0, 0, 0,
                 false, false, false, false, false, 1);
     }
