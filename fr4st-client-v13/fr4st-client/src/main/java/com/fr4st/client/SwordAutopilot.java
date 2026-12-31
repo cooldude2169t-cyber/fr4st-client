@@ -160,6 +160,8 @@ public final class SwordAutopilot extends Module {
         if (reaction > 0) { reaction--; release(mc); status = "reacting"; return; }
 
         double distance = player.distanceTo(target);
+        Weapon mode = weapon == Weapon.MIXED ? choose(player, distance) : weapon;
+        combatBrain.setActiveKit(learningKit(mode));
         combatBrain.update(player, target, aiSettings.profile.preferredRange);
         if (--strafeTicks <= 0) {
             boolean competitive = ht1 || aiSettings.personality == AiSettings.Personality.HT1_COMPETITIVE
@@ -201,7 +203,6 @@ public final class SwordAutopilot extends Module {
             errorPitch = random.nextGaussian() * config.aimError * precision * 0.5;
         }
         if (windCooldown > 0) windCooldown--;
-        Weapon mode = weapon == Weapon.MIXED ? choose(player, distance) : weapon;
         if (mode.ordinal() >= Weapon.CRYSTAL.ordinal()) {
             // Release movement only, so bows stay drawn between ticks.
             boolean using = mc.options.keyUse.isDown();
@@ -301,7 +302,11 @@ public final class SwordAutopilot extends Module {
     }
 
     private com.fr4st.client.brain.learning.KitLearning.Kit learningKit() {
-        return switch (weapon) {
+        return learningKit(weapon);
+    }
+
+    private com.fr4st.client.brain.learning.KitLearning.Kit learningKit(Weapon selected) {
+        return switch (selected) {
             case MACE -> com.fr4st.client.brain.learning.KitLearning.Kit.MACE;
             case ROCKET_MACE -> com.fr4st.client.brain.learning.KitLearning.Kit.ROCKET_MACE;
             case SPEED_MACE -> com.fr4st.client.brain.learning.KitLearning.Kit.SPEED_MACE;
