@@ -87,7 +87,10 @@ public final class CombatBrain {
                 target.swinging, fallingStrike, opening, prediction.lateralBias(),
                 prediction.directionChanges(), prediction.swingCadence(),
                 prediction.ticksSinceSwing(), prediction.aggression());
-        if (activeKit != null) memory(activeKit).observe(alignment, smoothRangeError, 0.0);
+        if (activeKit != null) {
+            PerformanceMemory activeMemory = memory(activeKit);
+            activeMemory.observe(alignment, smoothRangeError, activeMemory.damageTrade());
+        }
         Phase proposed = decisionEngine.decide(state, preferredRange);
         // Require a phase to persist briefly before switching, except for urgent defensive
         // and confirmed falling-hit states. This prevents noisy one-tick oscillation.
