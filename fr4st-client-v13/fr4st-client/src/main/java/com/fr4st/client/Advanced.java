@@ -165,7 +165,8 @@ final class Advanced {
             return takeOff(mc, player, target);
         }
         double distance = player.distanceTo(target);
-        if (distance < 5 || combatBrain.snapshot().phase() == CombatBrain.Phase.DISENGAGE) {
+        if (distance < 5 || combatBrain.snapshot().phase() == CombatBrain.Phase.DISENGAGE
+                || distance < 8 && combatBrain.snapshot().phase() == CombatBrain.Phase.DEFEND) {
             // Pull up and out to line up another pass.
             mc.options.keyUse.setDown(false);
             look(player, player.position().add(player.getLookAngle().scale(10)).add(0, 12, 0));
@@ -198,7 +199,15 @@ final class Advanced {
             boost(mc, player);
             return "rocket climbing";
         }
-        if (distance < 18 && (height >= 8 || combatBrain.snapshot().fallingStrikeWindow())) {
+        boolean confirmedDive = height >= 8 || combatBrain.snapshot().fallingStrikeWindow();
+        boolean underPressure = combatBrain.snapshot().phase() == CombatBrain.Phase.DEFEND
+                && distance < 12 && !combatBrain.snapshot().fallingStrikeWindow();
+        if (underPressure) {
+            look(player, player.position().add(player.getLookAngle().scale(10)).add(0, 9, 0));
+            if (cooldown == 0 && player.getDeltaMovement().length() < 1.2) boost(mc, player);
+            return "resetting under pressure";
+        }
+        if (distance < 18 && confirmedDive) {
             look(player, combatBrain.predictedTargetPoint(target));
             if (height > 3 && player.getDeltaMovement().y < 0) {
                 if (!select(player, Items.MACE)) return "no mace in hotbar";
@@ -256,7 +265,8 @@ final class Advanced {
         if (!player.isFallFlying()) return takeOff(mc, player, target);
         double distance = player.distanceTo(target);
         double height = player.getY() - target.getY();
-        if (distance < 6 && height > 2 && combatBrain.snapshot().fallingStrikeWindow()) {
+        if (distance < 6 && height > 2 && combatBrain.snapshot().fallingStrikeWindow()
+                && combatBrain.snapshot().phase() != CombatBrain.Phase.DISENGAGE) {
             look(player, combatBrain.predictedTargetPoint(target));
             if (!hold(player, Advanced::isChestplate)) return "no chestplate in hotbar";
             mc.gameMode.useItem(player, InteractionHand.MAIN_HAND);
