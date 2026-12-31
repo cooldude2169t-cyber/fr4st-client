@@ -43,7 +43,7 @@ public final class CombatBrain {
             trackedTarget = null;
             resetSmoothing();
             latest = new Snapshot(Phase.SEARCH, 0, preferredRange, 0, 0, 0, 0,
-                    false, false, false, false, false, 1);
+                    false, false, false, false, false, 1, 0, 0, 0, 100, 0);
             return latest;
         }
 
