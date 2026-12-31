@@ -602,23 +602,19 @@ public final class SwordAutopilot extends Module {
                 Math.cos(Math.toRadians(player.getYRot())));
         boolean edgeSafe = !aiSettings.edgeSafety || !aiSettings.profile.arenaAwareness
                 || safe(mc, player, forward);
-        CombatBrain.Snapshot current = combatBrain.snapshot();
-        CombatBrainMovement:
-        {
-            var intent = combatBrain.movementIntent(edgeSafe);
-            int adaptiveStrafe = intent.strafeDirection() != 0 ? intent.strafeDirection() : strafeDir;
-            mc.options.keyUp.setDown(edgeSafe && distance > approachRange);
-            mc.options.keyDown.setDown(!edgeSafe || countering && distance < 3.0
-                    || combatBrain.shouldDefend() && distance < 2.0);
-            mc.options.keyLeft.setDown(!falling && adaptiveStrafe < 0
-                    && (!aiSettings.edgeSafety || safe(mc, player,
-                    new Vec3(forward.z, 0, -forward.x))));
-            mc.options.keyRight.setDown(!falling && adaptiveStrafe > 0
-                    && (!aiSettings.edgeSafety || safe(mc, player,
-                    new Vec3(-forward.z, 0, forward.x))));
-            mc.options.keySprint.setDown(edgeSafe && !countering && combatBrain.shouldPressure()
-                    || edgeSafe && !countering && distance > approachRange + 0.6);
-        }
+        var intent = combatBrain.movementIntent(edgeSafe);
+        int adaptiveStrafe = intent.strafeDirection() != 0 ? intent.strafeDirection() : strafeDir;
+        mc.options.keyUp.setDown(edgeSafe && distance > approachRange);
+        mc.options.keyDown.setDown(!edgeSafe || countering && distance < 3.0
+                || combatBrain.shouldDefend() && distance < 2.0);
+        mc.options.keyLeft.setDown(!falling && adaptiveStrafe < 0
+                && (!aiSettings.edgeSafety || safe(mc, player,
+                new Vec3(forward.z, 0, -forward.x))));
+        mc.options.keyRight.setDown(!falling && adaptiveStrafe > 0
+                && (!aiSettings.edgeSafety || safe(mc, player,
+                new Vec3(-forward.z, 0, forward.x))));
+        mc.options.keySprint.setDown(edgeSafe && !countering
+                && (combatBrain.shouldPressure() || distance > approachRange + 0.6));
         if (heightMode && player.onGround() && distance < 5 && player.getDeltaMovement().y <= 0)
             mc.options.keyJump.setDown(true);
         status = falling ? "mace smash window" : countering ? "mace counter spacing" : "mace positioning";
