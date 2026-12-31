@@ -48,6 +48,8 @@ public final class SwordAutopilot extends Module {
     public final AiSettings aiSettings = AiSettings.load();
     public final PerformanceTracker performance = new PerformanceTracker();
     private float lastHealth, lastTargetHealth;
+    private double engagementDealt, engagementTaken;
+    private com.fr4st.client.brain.learning.KitLearning.Kit engagementKit;
     private int opponentRecovery;
 
     public SwordAutopilot(Config config) {
@@ -110,9 +112,11 @@ public final class SwordAutopilot extends Module {
         if (player != null && !player.isAlive() && target != null) {
             stats.result(aiSettings.profile.name(), false);
             if (aiSettings.trainingTelemetry) performance.result(aiSettings.profile, false);
-            var kit = learningKit();
-            if (kit != null) combatBrain.recordKitOutcome(kit, false, 0,
-                    Math.max(0, lastHealth - player.getHealth()));
+            var kit = engagementKit != null ? engagementKit : learningKit();
+            if (kit != null) combatBrain.recordKitOutcome(kit, false,
+                    engagementDealt, engagementTaken + Math.max(0, lastHealth - player.getHealth()));
+            engagementDealt = engagementTaken = 0;
+            engagementKit = null;
         }
         if (player == null || mc.level == null || !authorised(mc) || !player.isAlive()) {
             setEnabled(false);
@@ -125,6 +129,8 @@ public final class SwordAutopilot extends Module {
             record.dealt += Math.max(0, lastTargetHealth - target.getHealth());
             double dealt = Math.max(0, lastTargetHealth - target.getHealth());
             double taken = Math.max(0, lastHealth - player.getHealth());
+            engagementDealt += dealt;
+            engagementTaken += taken;
             record.taken += taken;
             if (aiSettings.trainingTelemetry) {
                 performance.sample(aiSettings.profile,
@@ -141,8 +147,11 @@ public final class SwordAutopilot extends Module {
             if (target.isDeadOrDying()) {
                 stats.result(aiSettings.profile.name(), true);
                 if (aiSettings.trainingTelemetry) performance.result(aiSettings.profile, true);
-                var kit = learningKit();
-                if (kit != null) combatBrain.recordKitOutcome(kit, true, dealt, taken);
+                var kit = engagementKit != null ? engagementKit : learningKit();
+                if (kit != null) combatBrain.recordKitOutcome(kit, true,
+                        engagementDealt, engagementTaken);
+                engagementDealt = engagementTaken = 0;
+                engagementKit = null;
                 target = null;
             }
         }
@@ -152,6 +161,8 @@ public final class SwordAutopilot extends Module {
         if (next != target) {
             target = next;
             yawVelocity = pitchVelocity = 0;
+            engagementDealt = engagementTaken = 0;
+            engagementKit = null;
             if (target != null && aiSettings.trainingTelemetry) performance.engagement(aiSettings.profile);
             reaction = reactionDelay();
             if (target != null) lastTargetHealth = target.getHealth();
@@ -161,7 +172,8 @@ public final class SwordAutopilot extends Module {
 
         double distance = player.distanceTo(target);
         Weapon mode = weapon == Weapon.MIXED ? choose(player, distance) : weapon;
-        combatBrain.setActiveKit(learningKit(mode));
+        engagementKit = learningKit(mode);
+        combatBrain.setActiveKit(engagementKit);
         combatBrain.update(player, target, aiSettings.profile.preferredRange);
         if (--strafeTicks <= 0) {
             boolean competitive = ht1 || aiSettings.personality == AiSettings.Personality.HT1_COMPETITIVE
