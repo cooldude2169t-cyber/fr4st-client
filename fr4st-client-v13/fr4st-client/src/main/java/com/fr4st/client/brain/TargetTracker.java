@@ -25,7 +25,8 @@ public final class TargetTracker {
         Vec3 direction = offset.lengthSqr() < 1.0e-8 ? Vec3.ZERO : offset.normalize();
         Vec3 horizontal = new Vec3(direction.x, 0, direction.z);
         Vec3 relative = target.getDeltaMovement().subtract(player.getDeltaMovement());
-        double closing = relative.dot(horizontal);
+        // Positive means the opponent is moving toward the player.
+        double closing = -relative.dot(horizontal);
         double lateral = relative.dot(new Vec3(-horizontal.z, 0, horizontal.x));
         double alpha = initialized ? 0.22 : 1.0;
 
