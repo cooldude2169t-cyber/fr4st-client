@@ -77,7 +77,9 @@ public final class CombatBrain {
 
         CombatState state = new CombatState(distance, smoothRangeError, smoothClosing,
                 smoothLateral, alignment, healthRatio, targetAirborne, playerAirborne,
-                target.swinging, fallingStrike, opening);
+                target.swinging, fallingStrike, opening, prediction.lateralBias(),
+                prediction.directionChanges(), prediction.swingCadence(),
+                prediction.ticksSinceSwing(), prediction.aggression());
         performanceMemory.observe(alignment, smoothRangeError, 0.0);
         Phase proposed = decisionEngine.decide(state, preferredRange);
         // Require a phase to persist briefly before switching, except for urgent defensive
@@ -128,7 +130,10 @@ public final class CombatBrain {
         CombatState state = new CombatState(latest.distance(), latest.rangeError(),
                 latest.targetClosingSpeed(), latest.lateralSpeed(), latest.alignment(),
                 latest.healthRatio(), latest.targetAirborne(), latest.playerAirborne(),
-                latest.targetSwinging(), latest.fallingStrikeWindow(), latest.opening());
+                latest.targetSwinging(), latest.fallingStrikeWindow(), latest.opening(),
+                latest.opponentLateralBias(), latest.opponentDirectionChanges(),
+                latest.opponentSwingCadence(), latest.ticksSinceOpponentSwing(),
+                latest.opponentAggression());
         return movementBrain.decide(state, latest.preferredRange(), edgeSafe);
     }
 
