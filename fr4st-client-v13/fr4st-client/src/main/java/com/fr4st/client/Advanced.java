@@ -1,5 +1,7 @@
 package com.fr4st.client;
 
+import com.fr4st.client.brain.CombatBrain;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
