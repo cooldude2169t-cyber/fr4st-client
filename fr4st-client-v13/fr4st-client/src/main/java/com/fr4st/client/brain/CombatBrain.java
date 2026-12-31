@@ -126,7 +126,7 @@ public final class CombatBrain {
 
     /** Small bounded correction; it cannot override a kit's own validated range. */
     public double rangeCorrection() {
-        double learnedTrade = activeKit == null ? 0 : memory(activeKit).damageTrade();
+        double learnedTrade = activeKit == null ? 0 : kitLearning.summary(activeKit).meanDamageTrade();
         double caution = learnedTrade < -1.0 ? 0.08 : learnedTrade > 1.0 ? -0.04 : 0.0;
         return Math.max(-0.65, Math.min(0.65, -smoothRangeError * 0.18 + caution));
     }
