@@ -162,6 +162,7 @@ public final class CombatBrain {
         samples = 0;
         smoothRangeError = smoothClosing = smoothLateral = 0;
         targetTracker.reset();
+        movementBrain.reset();
         phaseTicks = 0;
     }
 
