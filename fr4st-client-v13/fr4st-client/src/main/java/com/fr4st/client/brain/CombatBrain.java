@@ -1,6 +1,5 @@
 package com.fr4st.client.brain;
 
-import com.fr4st.client.PerformanceTracker;
 
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.LivingEntity;
