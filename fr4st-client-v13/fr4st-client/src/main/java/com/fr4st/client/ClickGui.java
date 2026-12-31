@@ -150,9 +150,13 @@ public final class ClickGui extends Screen {
                 KitTrainingQueue queue = KitTrainingQueue.load();
                 info(items, "Saved manual checklist — no bot/combat automation.");
                 info(items, "Current kit: " + queue.currentKit().label);
-                info(items, "Bot slot: " + (queue.botIndex + 1) + " of 3");
+                info(items, "Next review slot: " + (queue.currentKitComplete()
+                        ? "kit complete" : (queue.completedForCurrentKit() + 1) + " of 3"));
                 info(items, "Completed in this kit: " + queue.completedForCurrentKit() + " / 3");
-                item(items, () -> "Mark Bot " + (queue.botIndex + 1) + " reviewed", () -> false, queue::completeCurrentBot);
+                info(items, "Overall checklist: " + queue.totalCompletedBots() + " / " + queue.totalBots());
+                item(items, () -> queue.currentKitComplete() ? "Kit already reviewed" :
+                        "Mark Bot " + (queue.completedForCurrentKit() + 1) + " reviewed",
+                        queue::currentKitComplete, queue::completeCurrentBot);
                 item(items, () -> "Next kit", () -> false, queue::selectNextKit);
                 item(items, () -> "Reset current kit progress", () -> false, queue::resetCurrentKit);
             }
