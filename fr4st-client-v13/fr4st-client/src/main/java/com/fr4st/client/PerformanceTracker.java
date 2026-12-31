@@ -14,22 +14,51 @@ public final class PerformanceTracker {
         public long aimSamples, spacingSamples, engagements;
         public double aimAligned, inPreferredRange, damageDealt, damageTaken;
         public int targetEliminations, playerDeaths;
-        // Recent-fight averages, so old sessions fade out of the analysis.
+        // Exponential moving averages let new sessions replace stale observations gradually.
         public long recentSamples;
         public double recentAim, recentRangeError, recentDealt, recentTaken;
-        private static final double ALPHA = 0.005;
+        private static final double ALPHA = 0.03;
 
         void observe(boolean aligned, double rangeError, double dealt, double taken) {
-            double a = recentSamples++ == 0 ? 1 : Math.max(ALPHA, 1.0 / recentSamples);
-            recentAim += a * ((aligned ? 1 : 0) - recentAim);
-            recentRangeError += a * (rangeError - recentRangeError);
-            recentDealt = recentDealt * (1 - ALPHA) + dealt;
-            recentTaken = recentTaken * (1 - ALPHA) + taken;
+            double safeRangeError = finiteOrZero(rangeError);
+            double safeDealt = Math.max(0, finiteOrZero(dealt));
+            double safeTaken = Math.max(0, finiteOrZero(taken));
+            if (recentSamples == 0) {
+                recentAim = aligned ? 1 : 0;
+                recentRangeError = safeRangeError;
+                recentDealt = safeDealt;
+                recentTaken = safeTaken;
+            } else {
+                recentAim += ALPHA * ((aligned ? 1 : 0) - recentAim);
+                recentRangeError += ALPHA * (safeRangeError - recentRangeError);
+                recentDealt += ALPHA * (safeDealt - recentDealt);
+                recentTaken += ALPHA * (safeTaken - recentTaken);
+            }
+            if (recentSamples < Long.MAX_VALUE) recentSamples++;
         }
+
+        void normalize() {
+            aimSamples = Math.max(0, aimSamples);
+            spacingSamples = Math.max(0, spacingSamples);
+            engagements = Math.max(0, engagements);
+            targetEliminations = Math.max(0, targetEliminations);
+            playerDeaths = Math.max(0, playerDeaths);
+            aimAligned = clamp(finiteOrZero(aimAligned), 0, aimSamples);
+            inPreferredRange = clamp(finiteOrZero(inPreferredRange), 0, spacingSamples);
+            damageDealt = Math.max(0, finiteOrZero(damageDealt));
+            damageTaken = Math.max(0, finiteOrZero(damageTaken));
+            recentSamples = Math.max(0, recentSamples);
+            recentAim = clamp(finiteOrZero(recentAim), 0, 1);
+            recentRangeError = clamp(finiteOrZero(recentRangeError), -1_000_000, 1_000_000);
+            recentDealt = Math.max(0, finiteOrZero(recentDealt));
+            recentTaken = Math.max(0, finiteOrZero(recentTaken));
+        }
+
         public boolean ready() { return recentSamples >= 100; }
         public boolean weakAim() { return ready() && recentAim < 0.55; }
         public boolean losingTrades() {
-            return ready() && recentTaken > 0 && recentDealt / (recentDealt + recentTaken) < 0.45;
+            double total = recentDealt + recentTaken;
+            return ready() && recentTaken > 0 && total > 0 && recentDealt / total < 0.45;
         }
 
         public int aimScore() { return percent(aimAligned, aimSamples); }
@@ -46,7 +75,13 @@ public final class PerformanceTracker {
             return n == 0 ? 0 : Math.round((float) sum / n);
         }
         private static int percent(double value, long samples) {
-            return samples == 0 ? 0 : (int)Math.round(100 * value / samples);
+            return samples == 0 ? 0 : (int) Math.round(100 * value / samples);
+        }
+        private static double finiteOrZero(double value) {
+            return Double.isFinite(value) ? value : 0;
+        }
+        private static double clamp(double value, double min, double max) {
+            return Math.max(min, Math.min(max, value));
         }
     }
 
@@ -58,7 +93,14 @@ public final class PerformanceTracker {
             if (Files.exists(FILE)) {
                 Map<String, Record> loaded = new GsonBuilder().create().fromJson(
                         Files.readString(FILE), new TypeToken<Map<String, Record>>(){}.getType());
-                if (loaded != null) records.putAll(loaded);
+                if (loaded != null) {
+                    loaded.forEach((key, value) -> {
+                        if (key != null && value != null) {
+                            value.normalize();
+                            records.put(key, value);
+                        }
+                    });
+                }
             }
         } catch (Exception e) { Fr4stClient.LOG.warn("Could not load performance history", e); }
     }
@@ -68,12 +110,14 @@ public final class PerformanceTracker {
         Record r = get(profile);
         r.aimSamples++; if (aligned) r.aimAligned++;
         r.spacingSamples++; if (positioned) r.inPreferredRange++;
-        r.damageDealt += Math.max(0, dealt); r.damageTaken += Math.max(0, taken);
+        r.damageDealt += Math.max(0, Double.isFinite(dealt) ? dealt : 0);
+        r.damageTaken += Math.max(0, Double.isFinite(taken) ? taken : 0);
+        r.normalize();
         if (r.aimSamples % 100 == 0) save();
     }
     /** rangeError is actual minus preferred distance, in blocks. */
     public void observe(AiProfile profile, boolean aligned, double rangeError, double dealt, double taken) {
-        get(profile).observe(aligned, rangeError, Math.max(0, dealt), Math.max(0, taken));
+        get(profile).observe(aligned, rangeError, dealt, taken);
     }
     public void engagement(AiProfile profile) { get(profile).engagements++; save(); }
     public void result(AiProfile profile, boolean targetEliminated) {
