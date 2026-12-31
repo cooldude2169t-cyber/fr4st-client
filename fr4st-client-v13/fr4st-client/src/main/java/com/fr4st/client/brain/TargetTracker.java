@@ -42,8 +42,8 @@ public final class TargetTracker {
         }
         if (sign != 0) lastLateralSign = sign;
 
-        ticksSinceSwing++;
-        ticksSinceObservedSwing++;
+        ticksSinceSwing = Math.min(1000, ticksSinceSwing + 1);
+        ticksSinceObservedSwing = Math.min(1000, ticksSinceObservedSwing + 1);
         if (target.swinging && !wasSwinging) {
             if (observedSwingCount > 0 && ticksSinceObservedSwing > 0) {
                 swingCadence += (ticksSinceObservedSwing - swingCadence) * 0.25;
