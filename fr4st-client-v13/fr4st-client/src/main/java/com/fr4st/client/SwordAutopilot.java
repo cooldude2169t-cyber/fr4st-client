@@ -1,5 +1,7 @@
 package com.fr4st.client;
 
+import com.fr4st.client.brain.CombatBrain;
+
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
