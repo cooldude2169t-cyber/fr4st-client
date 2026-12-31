@@ -394,9 +394,30 @@ public final class SwordAutopilot extends Module {
     }
 
     public void selectProfile(AiProfile profile) {
+        if (profile == null || profile == aiSettings.profile) return;
+
+        // A profile change is a hard session boundary: never carry a target,
+        // reaction timer, or movement state into another kit's session.
+        setEnabled(false);
         aiSettings.profile = profile;
         weapon = profile.weapon;
+        resetSessionState();
         aiSettings.save();
+    }
+
+    private void resetSessionState() {
+        target = null;
+        reaction = 0;
+        strafeTicks = 0;
+        strafeDir = 1;
+        errorYaw = 0;
+        errorPitch = 0;
+        windCooldown = 0;
+        tapTicks = 0;
+        opponentRecovery = 0;
+        clutched = false;
+        lastHealth = 0;
+        lastTargetHealth = 0;
     }
 
     public void selectPersonality(AiSettings.Personality personality) {
@@ -687,7 +708,7 @@ public final class SwordAutopilot extends Module {
 
     @Override
     protected void onDisable(Minecraft mc) {
-        target = null;
+        resetSessionState();
         stats.save();
         performance.save();
         aiSettings.save();
