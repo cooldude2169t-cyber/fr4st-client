@@ -35,6 +35,7 @@ public final class SwordAutopilot extends Module {
     private LivingEntity target;
     private int reaction, strafeTicks, strafeDir = 1;
     private double errorYaw, errorPitch;
+    private float yawVelocity, pitchVelocity;
     public String status = "idle";
     public String trainingSummary = "Not run yet";
     public enum Weapon { SWORD, MACE, SPEAR, AXE, BOXING, SUMO, UHC, MIXED, CRYSTAL, ANCHOR, RANGED, ELYTRA, SPEAR_ELYTRA, ROCKET_MACE, SPEED_MACE }
@@ -157,6 +158,8 @@ public final class SwordAutopilot extends Module {
         if (target == null) { release(mc); status = "searching"; return; }
         if (reaction > 0) { reaction--; release(mc); status = "reacting"; return; }
 
+        double distance = player.distanceTo(target);
+        combatBrain.update(player, target, aiSettings.profile.preferredRange);
         if (--strafeTicks <= 0) {
             boolean competitive = ht1 || aiSettings.personality == AiSettings.Personality.HT1_COMPETITIVE
                     || style.name().startsWith("HT1_");
@@ -196,8 +199,6 @@ public final class SwordAutopilot extends Module {
             errorYaw = random.nextGaussian() * config.aimError * precision;
             errorPitch = random.nextGaussian() * config.aimError * precision * 0.5;
         }
-        double distance = player.distanceTo(target);
-        combatBrain.update(player, target, aiSettings.profile.preferredRange);
         if (windCooldown > 0) windCooldown--;
         Weapon mode = weapon == Weapon.MIXED ? choose(player, distance) : weapon;
         if (mode.ordinal() >= Weapon.CRYSTAL.ordinal()) {
@@ -220,6 +221,8 @@ public final class SwordAutopilot extends Module {
             status = "no sword in hotbar";
             return;
         }
+        var movementIntent = combatBrain.movementIntent(true);
+        if (movementIntent.strafeDirection() != 0) strafeDir = movementIntent.strafeDirection();
         aim(player, target);
         double retreatAt = switch (aiSettings.personality) {
             case AGGRESSIVE -> 4;
@@ -709,13 +712,21 @@ public final class SwordAutopilot extends Module {
         Vec3 d = predicted.add(0, entity.getBbHeight() * 0.7, 0).subtract(player.getEyePosition());
         double yaw = Math.toDegrees(Math.atan2(d.z, d.x)) - 90 + errorYaw;
         double pitch = -Math.toDegrees(Math.atan2(d.y, Math.hypot(d.x, d.z))) + errorPitch;
-        player.setYRot(player.getYRot() + step(Mth.wrapDegrees((float) yaw - player.getYRot())));
-        player.setXRot(Mth.clamp(player.getXRot() + step((float) pitch - player.getXRot()), -90, 90));
+        float yawDelta = Mth.wrapDegrees((float) yaw - player.getYRot());
+        float pitchDelta = (float) pitch - player.getXRot();
+        yawVelocity = smoothTurn(yawDelta, yawVelocity);
+        pitchVelocity = smoothTurn(pitchDelta, pitchVelocity);
+        player.setYRot(player.getYRot() + yawVelocity);
+        player.setXRot(Mth.clamp(player.getXRot() + pitchVelocity, -90, 90));
     }
 
-    private float step(float delta) {
-        float max = (float) config.turnSpeed * (ht1 ? 2 : 1);
-        return Mth.clamp(delta * 0.45f, -max, max);
+    private float smoothTurn(float delta, float velocity) {
+        float maxSpeed = (float) config.turnSpeed * (ht1 ? 1.7f : 1.0f);
+        float desired = Mth.clamp(delta * 0.28f, -maxSpeed, maxSpeed);
+        float acceleration = Math.max(0.35f, maxSpeed * 0.22f);
+        float next = velocity + Mth.clamp(desired - velocity, -acceleration, acceleration);
+        if (Math.abs(delta) < 0.25f) next *= 0.55f;
+        return Mth.clamp(next, -maxSpeed, maxSpeed);
     }
 
     private void release(Minecraft mc) {
@@ -728,6 +739,7 @@ public final class SwordAutopilot extends Module {
     @Override
     protected void onDisable(Minecraft mc) {
         target = null;
+        yawVelocity = pitchVelocity = 0;
         combatBrain.reset();
         stats.save();
         performance.save();
