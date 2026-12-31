@@ -151,6 +151,7 @@ public final class SwordAutopilot extends Module {
         if (next != null) lastTargetHealth = next.getHealth();
         if (next != target) {
             target = next;
+            yawVelocity = pitchVelocity = 0;
             if (target != null && aiSettings.trainingTelemetry) performance.engagement(aiSettings.profile);
             reaction = reactionDelay();
             if (target != null) lastTargetHealth = target.getHealth();
