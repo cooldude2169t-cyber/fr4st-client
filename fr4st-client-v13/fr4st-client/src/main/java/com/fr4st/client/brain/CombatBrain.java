@@ -4,6 +4,8 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import java.util.UUID;
+import com.fr4st.client.brain.learning.KitLearning;
+import com.fr4st.client.brain.learning.PerformanceMemory;
 
 /**
  * Shared, deterministic combat-state estimator used by every melee/aerial kit.
@@ -29,6 +31,8 @@ public final class CombatBrain {
     private final MovementBrain movementBrain = new MovementBrain();
     private final TechniqueEngine techniqueEngine = new TechniqueEngine();
     private final EquipmentManager equipmentManager = new EquipmentManager();
+    private final KitLearning kitLearning = new KitLearning();
+    private final PerformanceMemory performanceMemory = new PerformanceMemory();
     private UUID trackedTarget;
     private int phaseTicks;
 
@@ -74,6 +78,7 @@ public final class CombatBrain {
         CombatState state = new CombatState(distance, smoothRangeError, smoothClosing,
                 smoothLateral, alignment, healthRatio, targetAirborne, playerAirborne,
                 target.swinging, fallingStrike, opening);
+        performanceMemory.observe(alignment, smoothRangeError, 0.0);
         Phase proposed = decisionEngine.decide(state, preferredRange);
         // Require a phase to persist briefly before switching, except for urgent defensive
         // and confirmed falling-hit states. This prevents noisy one-tick oscillation.
@@ -102,6 +107,18 @@ public final class CombatBrain {
     public double rangeCorrection() {
         return Math.max(-0.65, Math.min(0.65, -smoothRangeError * 0.18));
     }
+
+    public void recordKitOutcome(KitLearning.Kit kit, boolean success,
+                                 double damageDealt, double damageTaken) {
+        kitLearning.observe(kit, success, damageDealt, damageTaken);
+        performanceMemory.observe(latest.alignment(), latest.rangeError(), damageDealt - damageTaken);
+    }
+
+    public KitLearning.Summary kitSummary(KitLearning.Kit kit) {
+        return kitLearning.summary(kit);
+    }
+
+    public PerformanceMemory performanceMemory() { return performanceMemory; }
 
     public boolean selectEquipment(LocalPlayer player, java.util.function.Predicate<net.minecraft.world.item.ItemStack> wanted) {
         return equipmentManager.select(player, wanted);
