@@ -51,7 +51,7 @@ public final class CombatBrain {
             trackedTarget = target.getUUID();
             resetSmoothing();
             latest = new Snapshot(Phase.SEARCH, 0, preferredRange, 0, 0, 0, 0,
-                    false, false, false, false, false, 1);
+                    false, false, false, false, false, 1, 0, 0, 0, 100, 0);
         }
 
         Vec3 toTarget = target.getBoundingBox().getCenter().subtract(player.getEyePosition());
@@ -182,6 +182,6 @@ public final class CombatBrain {
         resetSmoothing();
         trackedTarget = null;
         latest = new Snapshot(Phase.SEARCH, 0, 3, 0, 0, 0, 0,
-                false, false, false, false, false, 1);
+                false, false, false, false, false, 1, 0, 0, 0, 100, 0);
     }
 }
