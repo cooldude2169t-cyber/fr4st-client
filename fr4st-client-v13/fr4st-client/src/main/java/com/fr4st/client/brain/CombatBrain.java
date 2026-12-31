@@ -1,6 +1,5 @@
 package com.fr4st.client.brain;
 
-
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
@@ -45,12 +44,13 @@ public final class CombatBrain {
         if (!target.getUUID().equals(trackedTarget)) {
             trackedTarget = target.getUUID();
             resetSmoothing();
+            latest = new Snapshot(Phase.SEARCH, 0, preferredRange, 0, 0, 0, 0,
+                    false, false, false, false, false, 1);
         }
 
         Vec3 toTarget = target.getBoundingBox().getCenter().subtract(player.getEyePosition());
         double distance = player.distanceTo(target);
         Vec3 direction = toTarget.lengthSqr() < 1.0e-6 ? Vec3.ZERO : toTarget.normalize();
-        Vec3 horizontal = new Vec3(direction.x, 0, direction.z);
         TargetTracker.Prediction prediction = targetTracker.update(player, target);
         double closing = prediction.closingSpeed();
         double lateral = prediction.lateralSpeed();
