@@ -171,7 +171,7 @@ final class Advanced {
             look(player, player.position().add(player.getLookAngle().scale(10)).add(0, 12, 0));
             return "pulling out";
         }
-        look(player, target.getBoundingBox().getCenter());
+        look(player, combatBrain.predictedTargetPoint(target));
         if (cooldown == 0 && player.getDeltaMovement().length() < 0.9 && distance > 12) {
             mc.options.keyUse.setDown(false);
             boost(mc, player);
@@ -192,13 +192,14 @@ final class Advanced {
         if (!player.isFallFlying()) return takeOff(mc, player, target);
         double distance = player.distanceTo(target);
         double height = player.getY() - target.getY();
-        look(player, target.getBoundingBox().getCenter().add(0, Math.max(5, distance * 0.35), 0));
+        look(player, combatBrain.predictedTargetPoint(target)
+                .add(0, Math.max(5, distance * 0.35) - target.getBbHeight() * 0.55, 0));
         if (height < 12 && distance > 5 && cooldown == 0 && player.getDeltaMovement().length() < 1.8) {
             boost(mc, player);
             return "rocket climbing";
         }
         if (distance < 18 && (height >= 8 || combatBrain.snapshot().fallingStrikeWindow())) {
-            look(player, target.getBoundingBox().getCenter());
+            look(player, combatBrain.predictedTargetPoint(target));
             if (height > 3 && player.getDeltaMovement().y < 0) {
                 if (!select(player, Items.MACE)) return "no mace in hotbar";
                 if (mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit && hit.getEntity() == target
@@ -223,7 +224,7 @@ final class Advanced {
         if (!player.getItemBySlot(EquipmentSlot.CHEST).is(Items.ELYTRA)) {
             if (dropTicks > 0 && !player.onGround()) {
                 dropTicks--;
-                look(player, target.getBoundingBox().getCenter());
+                look(player, combatBrain.predictedTargetPoint(target));
                 if (!select(player, Items.MACE)) return "no mace in hotbar";
                 if (mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit && hit.getEntity() == target) {
                     mc.gameMode.attack(player, target);
