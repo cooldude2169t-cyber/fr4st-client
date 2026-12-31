@@ -19,12 +19,16 @@ import net.minecraft.world.phys.Vec3;
 /** Crystal, anchor, ranged and elytra behaviour. */
 final class Advanced {
     private final Config config;
+    private final CombatBrain combatBrain;
     private int cooldown;
     private boolean fast;
     private int dropTicks, skidTicks;
     private boolean wasGliding;
 
-    Advanced(Config config) { this.config = config; }
+    Advanced(Config config, CombatBrain combatBrain) {
+        this.config = config;
+        this.combatBrain = combatBrain;
+    }
 
     String run(Minecraft mc, LocalPlayer player, LivingEntity target, SwordAutopilot.Weapon mode) {
         if (!SwordAutopilot.authorised(mc) || player == null || target == null) return "singleplayer only";
@@ -159,7 +163,7 @@ final class Advanced {
             return takeOff(mc, player, target);
         }
         double distance = player.distanceTo(target);
-        if (distance < 5) {
+        if (distance < 5 || combatBrain.snapshot().phase() == CombatBrain.Phase.DISENGAGE) {
             // Pull up and out to line up another pass.
             mc.options.keyUse.setDown(false);
             look(player, player.position().add(player.getLookAngle().scale(10)).add(0, 12, 0));
@@ -191,7 +195,7 @@ final class Advanced {
             boost(mc, player);
             return "rocket climbing";
         }
-        if (distance < 18 && (height >= 8 || height > 2 && player.getDeltaMovement().y < 0)) {
+        if (distance < 18 && (height >= 8 || combatBrain.snapshot().fallingStrikeWindow())) {
             look(player, target.getBoundingBox().getCenter());
             if (height > 3 && player.getDeltaMovement().y < 0) {
                 if (!select(player, Items.MACE)) return "no mace in hotbar";
@@ -249,7 +253,7 @@ final class Advanced {
         if (!player.isFallFlying()) return takeOff(mc, player, target);
         double distance = player.distanceTo(target);
         double height = player.getY() - target.getY();
-        if (distance < 6 && height > 2 && player.getDeltaMovement().y < 0) {
+        if (distance < 6 && height > 2 && combatBrain.snapshot().fallingStrikeWindow()) {
             look(player, target.getBoundingBox().getCenter());
             if (!hold(player, Advanced::isChestplate)) return "no chestplate in hotbar";
             mc.gameMode.useItem(player, InteractionHand.MAIN_HAND);
