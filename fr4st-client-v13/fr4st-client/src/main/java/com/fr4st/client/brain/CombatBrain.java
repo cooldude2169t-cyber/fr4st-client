@@ -18,10 +18,12 @@ public final class CombatBrain {
             Phase phase, double distance, double preferredRange, double rangeError,
             double targetClosingSpeed, double lateralSpeed, double alignment,
             boolean targetAirborne, boolean playerAirborne, boolean targetSwinging,
-            boolean fallingStrikeWindow, boolean opening, double healthRatio) {}
+            boolean fallingStrikeWindow, boolean opening, double healthRatio,
+            double opponentLateralBias, double opponentDirectionChanges,
+            double opponentSwingCadence, int ticksSinceOpponentSwing, double opponentAggression) {}
 
     private Snapshot latest = new Snapshot(Phase.SEARCH, 0, 3, 0, 0, 0, 0,
-            false, false, false, false, false, 1);
+            false, false, false, false, false, 1, 0, 0, 0, 100, 0);
     private double smoothRangeError;
     private double smoothClosing;
     private double smoothLateral;
@@ -99,7 +101,9 @@ public final class CombatBrain {
 
         latest = new Snapshot(phase, distance, preferredRange, smoothRangeError,
                 smoothClosing, smoothLateral, alignment, targetAirborne, playerAirborne,
-                target.swinging, fallingStrike, opening, healthRatio);
+                target.swinging, fallingStrike, opening, healthRatio, prediction.lateralBias(),
+                prediction.directionChanges(), prediction.swingCadence(),
+                prediction.ticksSinceSwing(), prediction.aggression());
         return latest;
     }
 
@@ -142,7 +146,10 @@ public final class CombatBrain {
         CombatState state = new CombatState(latest.distance(), latest.rangeError(),
                 latest.targetClosingSpeed(), latest.lateralSpeed(), latest.alignment(),
                 latest.healthRatio(), latest.targetAirborne(), latest.playerAirborne(),
-                latest.targetSwinging(), latest.fallingStrikeWindow(), latest.opening());
+                latest.targetSwinging(), latest.fallingStrikeWindow(), latest.opening(),
+                latest.opponentLateralBias(), latest.opponentDirectionChanges(),
+                latest.opponentSwingCadence(), latest.ticksSinceOpponentSwing(),
+                latest.opponentAggression());
         return techniqueEngine.eligible(technique, state, hasRequiredItems, cooldownReady);
     }
 
