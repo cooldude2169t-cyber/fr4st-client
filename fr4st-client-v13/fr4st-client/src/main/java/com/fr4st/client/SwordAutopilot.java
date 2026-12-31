@@ -109,6 +109,9 @@ public final class SwordAutopilot extends Module {
         if (player != null && !player.isAlive() && target != null) {
             stats.result(aiSettings.profile.name(), false);
             if (aiSettings.trainingTelemetry) performance.result(aiSettings.profile, false);
+            var kit = learningKit();
+            if (kit != null) combatBrain.recordKitOutcome(kit, false, 0,
+                    Math.max(0, lastHealth - player.getHealth()));
         }
         if (player == null || mc.level == null || !authorised(mc) || !player.isAlive()) {
             setEnabled(false);
@@ -137,6 +140,8 @@ public final class SwordAutopilot extends Module {
             if (target.isDeadOrDying()) {
                 stats.result(aiSettings.profile.name(), true);
                 if (aiSettings.trainingTelemetry) performance.result(aiSettings.profile, true);
+                var kit = learningKit();
+                if (kit != null) combatBrain.recordKitOutcome(kit, true, dealt, taken);
                 target = null;
             }
         }
@@ -289,6 +294,16 @@ public final class SwordAutopilot extends Module {
         } else if (distance <= config.attackRange + 0.5) {
             attack(mc, player);
         }
+    }
+
+    private com.fr4st.client.brain.learning.KitLearning.Kit learningKit() {
+        return switch (weapon) {
+            case MACE -> com.fr4st.client.brain.learning.KitLearning.Kit.MACE;
+            case ROCKET_MACE -> com.fr4st.client.brain.learning.KitLearning.Kit.ROCKET_MACE;
+            case SPEED_MACE -> com.fr4st.client.brain.learning.KitLearning.Kit.SPEED_MACE;
+            case SPEAR_ELYTRA -> com.fr4st.client.brain.learning.KitLearning.Kit.SPEAR_MACE;
+            default -> null;
+        };
     }
 
     private double[] neuralFeatures(LocalPlayer player, LivingEntity enemy, double distance) {
