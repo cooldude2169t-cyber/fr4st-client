@@ -36,6 +36,7 @@ public final class CombatBrain {
     private final KitLearning kitLearning = new KitLearning();
     private final PerformanceMemory performanceMemory = new PerformanceMemory();
     private UUID trackedTarget;
+    private TargetTracker.Prediction latestPrediction;
     private int phaseTicks;
 
     public Snapshot update(LocalPlayer player, LivingEntity target, double preferredRange) {
@@ -58,6 +59,7 @@ public final class CombatBrain {
         double distance = player.distanceTo(target);
         Vec3 direction = toTarget.lengthSqr() < 1.0e-6 ? Vec3.ZERO : toTarget.normalize();
         TargetTracker.Prediction prediction = targetTracker.update(player, target);
+        latestPrediction = prediction;
         double closing = prediction.closingSpeed();
         double lateral = prediction.lateralSpeed();
         double alignment = toTarget.lengthSqr() < 1.0e-6 ? 1 : player.getLookAngle().dot(direction);
@@ -108,6 +110,13 @@ public final class CombatBrain {
     }
 
     public Snapshot snapshot() { return latest; }
+
+    /** Short-horizon target lead for aerial approach and strike alignment. */
+    public Vec3 predictedTargetPoint(LivingEntity target) {
+        if (target == null || latestPrediction == null) return target == null
+                ? Vec3.ZERO : target.getBoundingBox().getCenter();
+        return latestPrediction.position().add(0, target.getBbHeight() * 0.55, 0);
+    }
 
     /** Small bounded correction; it cannot override a kit's own validated range. */
     public double rangeCorrection() {
@@ -174,6 +183,7 @@ public final class CombatBrain {
         samples = 0;
         smoothRangeError = smoothClosing = smoothLateral = 0;
         targetTracker.reset();
+        latestPrediction = null;
         movementBrain.reset();
         phaseTicks = 0;
     }
