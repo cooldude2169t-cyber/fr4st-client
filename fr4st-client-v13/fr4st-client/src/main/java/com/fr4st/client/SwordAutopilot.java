@@ -24,6 +24,7 @@ public final class SwordAutopilot extends Module {
     private final Config config;
     private final Advanced advanced;
     private final CombatBrain combatBrain = new CombatBrain();
+    private final com.fr4st.client.brain.MacePlanner macePlanner = new com.fr4st.client.brain.MacePlanner();
     private final SwordNeuralPolicy neuralPolicy = SwordNeuralPolicy.load();
     private final SwordSelfPlayTrainer neuralTrainer = new SwordSelfPlayTrainer();
     private SwordSelfPlayTrainer.Session trainingSession;
@@ -613,69 +614,59 @@ public final class SwordAutopilot extends Module {
         release(mc);
         var technique = aiSettings.maceTechnique;
         CombatBrain.Snapshot combat = combatBrain.snapshot();
-        boolean falling = combat.fallingStrikeWindow();
-        boolean targetAirborne = combat.targetAirborne();
+        boolean countering = technique == AiSettings.MaceTechnique.COUNTER && target.swinging;
+        boolean heightMode = technique == AiSettings.MaceTechnique.HEIGHT_CONTROL;
+        boolean ht1Mode = technique == AiSettings.MaceTechnique.HT1;
         if (!select(player, st -> st.is(Items.MACE))) {
             if (!select(player, st -> st.is(Items.WIND_CHARGE))) { status = "no mace or wind charge"; return; }
         }
+        var plan = macePlanner.decide(combat, distance, player.onGround(),
+                player.getDeltaMovement().y, player.fallDistance, windCooldown == 0,
+                countering, heightMode, ht1Mode);
         aim(player, target);
-        boolean useWind = switch (technique) {
-            case WIND_CHARGE -> player.onGround() && distance < 5;
-            case SMASH_CHAIN -> player.onGround() && distance < 4 && !targetAirborne;
-            case HEIGHT_CONTROL -> player.onGround() && distance < 7;
-            case COUNTER -> player.onGround() && distance < 4 && target.swinging;
-            case HT1 -> player.onGround() && distance >= 3.2 && distance < 6
-                    && !targetAirborne && !target.swinging;
-        };
-        if (useWind && windCooldown == 0 && select(player, st -> st.is(Items.WIND_CHARGE))) {
+        if (plan.useWindCharge() && select(player, st -> st.is(Items.WIND_CHARGE))) {
             status = "mace launch: " + technique.name().toLowerCase();
             player.setXRot(90);
             player.jumpFromGround();
             mc.gameMode.useItem(player, InteractionHand.MAIN_HAND);
-            windCooldown = technique == AiSettings.MaceTechnique.HT1 ? 38 : 50;
+            windCooldown = ht1Mode ? 38 : 50;
             return;
         }
         if (!select(player, st -> st.is(Items.MACE))) { status = "no mace in hotbar"; return; }
-        boolean countering = technique == AiSettings.MaceTechnique.COUNTER && target.swinging;
-        boolean heightMode = technique == AiSettings.MaceTechnique.HEIGHT_CONTROL;
-        double baseApproachRange = technique == AiSettings.MaceTechnique.HT1 ? 2.6
-                : countering ? 3.2 : heightMode ? 2.2 : 1.8;
-        double approachRange = Math.max(1.4, Math.min(3.6,
-                baseApproachRange + combatBrain.rangeCorrection()));
         Vec3 forward = new Vec3(-Math.sin(Math.toRadians(player.getYRot())), 0,
                 Math.cos(Math.toRadians(player.getYRot())));
-        boolean edgeSafe = !aiSettings.edgeSafety || !aiSettings.profile.arenaAwareness
-                || safe(mc, player, forward);
+        boolean edgeSafe = !aiSettings.edgeSafety || !aiSettings.profile.arenaAwareness || safe(mc, player, forward);
         var intent = combatBrain.movementIntent(edgeSafe);
         int adaptiveStrafe = intent.strafeDirection() != 0 ? intent.strafeDirection() : strafeDir;
-        mc.options.keyUp.setDown(edgeSafe && distance > approachRange);
-        mc.options.keyDown.setDown(!edgeSafe || countering && distance < 3.0
-                || combatBrain.shouldDefend() && distance < 2.0);
-        mc.options.keyLeft.setDown(!falling && adaptiveStrafe < 0
-                && (!aiSettings.edgeSafety || safe(mc, player,
-                new Vec3(forward.z, 0, -forward.x))));
-        mc.options.keyRight.setDown(!falling && adaptiveStrafe > 0
-                && (!aiSettings.edgeSafety || safe(mc, player,
-                new Vec3(-forward.z, 0, forward.x))));
-        mc.options.keySprint.setDown(edgeSafe && !countering
-                && (combatBrain.shouldPressure() || distance > approachRange + 0.6));
+        boolean retreat = plan.action() == com.fr4st.client.brain.MacePlanner.Action.RETREAT || intent.retreat();
+        mc.options.keyUp.setDown(edgeSafe && !retreat && distance > plan.approachRange());
+        mc.options.keyDown.setDown(!edgeSafe || retreat);
+        mc.options.keyLeft.setDown(!combat.fallingStrikeWindow() && adaptiveStrafe < 0
+                && (!aiSettings.edgeSafety || safe(mc, player, new Vec3(forward.z, 0, -forward.x))));
+        mc.options.keyRight.setDown(!combat.fallingStrikeWindow() && adaptiveStrafe > 0
+                && (!aiSettings.edgeSafety || safe(mc, player, new Vec3(-forward.z, 0, forward.x))));
+        mc.options.keySprint.setDown(edgeSafe && !retreat && !countering
+                && (combatBrain.shouldPressure() || distance > plan.approachRange() + 0.6));
         if (heightMode && player.onGround() && distance < 5 && player.getDeltaMovement().y <= 0)
             mc.options.keyJump.setDown(true);
-        status = falling ? "mace smash window" : countering ? "mace counter spacing" : "mace positioning";
-        if (combatBrain.techniqueEligible(
-                com.fr4st.client.brain.TechniqueEngine.Technique.SNEAK_STUNSLAMMING,
-                has(player, st -> st.is(ItemTags.AXES)), true)
-                && target.isBlocking() && select(player, st -> st.is(ItemTags.AXES))) {
+        status = switch (plan.action()) {
+            case LAUNCH -> "mace launch";
+            case STRIKE -> "mace smash window";
+            case APPROACH -> "mace approaching";
+            case RETREAT -> "mace defensive reset";
+            case HOLD -> countering ? "mace counter spacing" : "mace holding range";
+        };
+        if (target.isBlocking() && has(player, st -> st.is(ItemTags.AXES))
+                && combatBrain.techniqueEligible(com.fr4st.client.brain.TechniqueEngine.Technique.SNEAK_STUNSLAMMING, true, true)
+                && select(player, st -> st.is(ItemTags.AXES))) {
             status = "stun slam";
             attack(mc, player, 0.0f);
             return;
         }
-        // Swapping slots resets the cooldown, so a real smash does not wait for charge.
-        if (falling && distance < 4.8) attack(mc, player, player.fallDistance > 1.5 ? 0.0f : 0.5f);
-        else if (technique == AiSettings.MaceTechnique.HT1 && !player.onGround()
-                && player.getDeltaMovement().y < 0 && player.fallDistance > 0.8f
-                && distance < 4.8) attack(mc, player, 0.5f);
+        // Final attack validation still requires the target to be under the crosshair.
+        if (plan.commitStrike()) attack(mc, player, player.fallDistance > 1.5 ? 0.0f : 0.5f);
     }
+
     /** Spear techniques: charge pressure, reach management, air-drain practice and HT1 blend. */
     private void spear(Minecraft mc, LocalPlayer player, double distance) {
         if (!select(player, st -> st.is(ItemTags.SPEARS))) {
