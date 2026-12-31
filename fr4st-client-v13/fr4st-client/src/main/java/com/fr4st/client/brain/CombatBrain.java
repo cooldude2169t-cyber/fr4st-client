@@ -89,7 +89,7 @@ public final class CombatBrain {
                 prediction.ticksSinceSwing(), prediction.aggression());
         if (activeKit != null) {
             PerformanceMemory activeMemory = memory(activeKit);
-            activeMemory.observe(alignment, smoothRangeError, activeMemory.damageTrade());
+            activeMemory.observeDecision(alignment, smoothRangeError);
         }
         Phase proposed = decisionEngine.decide(state, preferredRange);
         // Require a phase to persist briefly before switching, except for urgent defensive
@@ -134,7 +134,9 @@ public final class CombatBrain {
     public void recordKitOutcome(KitLearning.Kit kit, boolean success,
                                  double damageDealt, double damageTaken) {
         kitLearning.observe(kit, success, damageDealt, damageTaken);
-        memory(kit).observe(latest.alignment(), latest.rangeError(), damageDealt - damageTaken);
+        PerformanceMemory outcomeMemory = memory(kit);
+        outcomeMemory.observeDecision(latest.alignment(), latest.rangeError());
+        outcomeMemory.recordOutcome(damageDealt - damageTaken);
     }
 
     public KitLearning.Summary kitSummary(KitLearning.Kit kit) {
