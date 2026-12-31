@@ -23,6 +23,9 @@ final class Advanced {
     private boolean fast;
     private int dropTicks, skidTicks;
     private boolean wasGliding;
+    // Equipment swaps are asynchronous: wait for the chest slot to confirm the change.
+    private int pendingChestSwap;
+    private int pendingChestSwapTicks;
 
     Advanced(Config config) { this.config = config; }
 
@@ -178,10 +181,12 @@ final class Advanced {
 
     /** Rocket Mace: deliberate firework-powered climbs before lining up a mace dive. */
     private String rocketMace(Minecraft mc, LocalPlayer player, LivingEntity target) {
-        if (!player.getItemBySlot(EquipmentSlot.CHEST).is(Items.ELYTRA)) {
+        ItemStack chest = player.getItemBySlot(EquipmentSlot.CHEST);
+        if (!chest.is(Items.ELYTRA)) {
+            // Do not repeatedly try to take off while a chestplate swap is still pending.
+            if (isChestplate(chest)) return "chestplate equipped";
             if (!player.onGround()) return "need elytra equipped";
-            if (select(player, Items.ELYTRA)) mc.gameMode.useItem(player, InteractionHand.MAIN_HAND);
-            return "equipping elytra";
+            if (!ensureChestItem(mc, player, true)) return "equipping elytra";
         }
         if (!player.isFallFlying()) return takeOff(mc, player, target);
         double distance = player.distanceTo(target);
@@ -192,16 +197,10 @@ final class Advanced {
             return "rocket climbing";
         }
         if (distance < 18 && (height >= 8 || height > 2 && player.getDeltaMovement().y < 0)) {
-            look(player, target.getBoundingBox().getCenter());
-            if (height > 3 && player.getDeltaMovement().y < 0) {
-                if (!select(player, Items.MACE)) return "no mace in hotbar";
-                if (mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit && hit.getEntity() == target
-                        && player.getAttackStrengthScale(0) >= 0.5f) {
-                    mc.gameMode.attack(player, target);
-                    player.swing(InteractionHand.MAIN_HAND);
-                }
-            }
-            return "rocket mace dive";
+            // Equipment transition only: confirm the chestplate is actually worn before
+            // reporting the transition as complete. Combat actions are left untouched.
+            if (!ensureChestItem(mc, player, false)) return "swapping to chestplate";
+            return "chestplate equipped";
         }
         if (cooldown == 0 && distance > 10 && player.getDeltaMovement().length() < 1.0) {
             boost(mc, player);
@@ -213,7 +212,7 @@ final class Advanced {
 
     /** AdamRoro-inspired fast-cycle practice pattern; not a reproduction of a player's gameplay. */
     private String speedMace(Minecraft mc, LocalPlayer player, LivingEntity target) {
-        // Smash hits fail while gliding: swap to a chestplate, hit, then put the elytra back on.
+        // A confirmed chest-slot transition is required before entering the chestplate phase.
         if (!player.getItemBySlot(EquipmentSlot.CHEST).is(Items.ELYTRA)) {
             if (dropTicks > 0 && !player.onGround()) {
                 dropTicks--;
@@ -227,8 +226,7 @@ final class Advanced {
                 return "speed mace drop";
             }
             dropTicks = 0;
-            if (!select(player, Items.ELYTRA)) return "no elytra in hotbar";
-            mc.gameMode.useItem(player, InteractionHand.MAIN_HAND);
+            if (!ensureChestItem(mc, player, true)) return "waiting for elytra swap";
             return "re-equipping";
         }
         // Elytra skid: on touchdown with speed, jump and re-open the wings to keep momentum.
@@ -251,10 +249,9 @@ final class Advanced {
         double height = player.getY() - target.getY();
         if (distance < 6 && height > 2 && player.getDeltaMovement().y < 0) {
             look(player, target.getBoundingBox().getCenter());
-            if (!hold(player, Advanced::isChestplate)) return "no chestplate in hotbar";
-            mc.gameMode.useItem(player, InteractionHand.MAIN_HAND);
+            if (!ensureChestItem(mc, player, false)) return "waiting for chestplate swap";
             dropTicks = 10;
-            return "chestplate swap";
+            return "chestplate equipped";
         }
         // Far out and already low: aim near the ground to set up a skid.
         double lift = distance > 14 && height < 6 ? -0.5 : distance > 8 ? 5 : 1;
@@ -271,6 +268,43 @@ final class Advanced {
         select(player, Items.MACE);
         return "speed reposition";
     }
+    /**
+     * Requests a chest-slot change once, then waits for the server/client inventory
+     * state to confirm it. This prevents a one-tick useItem call from being mistaken
+     * for a completed equipment swap.
+     */
+    private boolean ensureChestItem(Minecraft mc, LocalPlayer player, boolean wantElytra) {
+        ItemStack worn = player.getItemBySlot(EquipmentSlot.CHEST);
+        if (wantElytra ? worn.is(Items.ELYTRA) : isChestplate(worn)) {
+            pendingChestSwap = 0;
+            pendingChestSwapTicks = 0;
+            return true;
+        }
+
+        int requested = wantElytra ? 1 : 2;
+        if (pendingChestSwap == requested) {
+            if (pendingChestSwapTicks > 0) {
+                pendingChestSwapTicks--;
+                return false;
+            }
+            // Timed out without confirmation; clear and allow a fresh attempt.
+            pendingChestSwap = 0;
+        } else if (pendingChestSwap != 0) {
+            pendingChestSwap = 0;
+            pendingChestSwapTicks = 0;
+        }
+
+        boolean selected = wantElytra
+                ? select(player, Items.ELYTRA)
+                : hold(player, Advanced::isChestplate);
+        if (!selected) return false;
+
+        mc.gameMode.useItem(player, InteractionHand.MAIN_HAND);
+        pendingChestSwap = requested;
+        pendingChestSwapTicks = 8;
+        return false;
+    }
+
     private static boolean isChestplate(ItemStack stack) {
         var equippable = stack.get(DataComponents.EQUIPPABLE);
         return equippable != null && equippable.slot() == EquipmentSlot.CHEST && !stack.is(Items.ELYTRA);
