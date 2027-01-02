@@ -194,6 +194,7 @@ public final class SwordAutopilot extends Module {
         if (windCooldown > 0) windCooldown--;
         Weapon mode = weapon == Weapon.MIXED ? choose(player, distance) : weapon;
         if (restockTotem(mc, player, mode)) return;
+        if ((mode == Weapon.CRYSTAL || mode == Weapon.ANCHOR) && heal(mc, player)) return;
         if (mode.ordinal() >= Weapon.CRYSTAL.ordinal()) {
             // Release movement only, so bows stay drawn between ticks.
             boolean using = mc.options.keyUse.isDown();
@@ -678,7 +679,14 @@ public final class SwordAutopilot extends Module {
             windCooldown = technique == AiSettings.MaceTechnique.HT1 ? 38 : 50;
             return;
         }
-        if (!select(player, st -> st.is(Items.MACE))) { status = "no mace in hotbar"; return; }
+        // Keep the sword selected during the approach to a falling hit; switch to the mace
+        // only once the target is actually under the crosshair.
+        if (falling && select(player, st -> st.is(ItemTags.SWORDS))) {
+            // Deliberately wait for the mace hit window below.
+        } else if (!select(player, st -> st.is(Items.MACE))) {
+            status = "no mace in hotbar";
+            return;
+        }
         boolean countering = technique == AiSettings.MaceTechnique.COUNTER && target.swinging;
         boolean heightMode = technique == AiSettings.MaceTechnique.HEIGHT_CONTROL;
         double approachRange = technique == AiSettings.MaceTechnique.HT1 ? 2.6
@@ -694,13 +702,18 @@ public final class SwordAutopilot extends Module {
         if (falling && distance < 4.8 && target.isBlocking() && select(player, st -> st.is(ItemTags.AXES))) {
             status = "stun slam";
             attack(mc, player, 0.0f);
+            if (select(player, st -> st.is(Items.MACE))) attack(mc, player, 0.0f);
             return;
         }
-        // Swapping slots resets the cooldown, so a real smash does not wait for charge.
+        // Equip the mace on the confirmed hit line, then attack during the smash window.
+        if (falling && mc.hitResult instanceof EntityHitResult hit && hit.getEntity() == target) {
+            select(player, st -> st.is(Items.MACE));
+        }
         if (falling && distance < 4.8) attack(mc, player, player.fallDistance > 1.5 ? 0.0f : 0.5f);
         else if (technique == AiSettings.MaceTechnique.HT1 && !player.onGround()
                 && player.getDeltaMovement().y < 0 && player.fallDistance > 0.8f
                 && distance < 4.8) attack(mc, player, 0.5f);
+        else if (player.onGround() && !countering) attack(mc, player);
     }
     /** Spear techniques: charge pressure, reach management, air-drain practice and HT1 blend. */
     private void spear(Minecraft mc, LocalPlayer player, double distance) {
