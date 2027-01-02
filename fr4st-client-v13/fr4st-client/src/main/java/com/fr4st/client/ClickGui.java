@@ -107,6 +107,14 @@ public final class ClickGui extends Screen {
             case "Bot Settings" -> {
                 item(items, () -> "Personality: " + pretty(settings.personality), () -> false,
                         () -> auto.selectPersonality(next(settings.personality)));
+                item(items, () -> "Targets: " + pretty(settings.targetMode), () -> false,
+                        () -> {
+                            settings.targetMode = next(settings.targetMode);
+                            if (settings.targetMode != AiSettings.TargetMode.LOCKED) auto.clearLockedTarget();
+                        });
+                item(items, () -> "Lock looked-at: " + auto.lockedName,
+                        () -> settings.targetMode == AiSettings.TargetMode.LOCKED, auto::lockLookedAt);
+                item(items, () -> "Clear target lock", () -> false, auto::clearLockedTarget);
                 item(items, () -> "Style: " + pretty(auto.style), () -> false,
                         () -> auto.style = next(auto.style));
                 item(items, () -> "Mace technique: " + pretty(settings.maceTechnique), () -> false,
