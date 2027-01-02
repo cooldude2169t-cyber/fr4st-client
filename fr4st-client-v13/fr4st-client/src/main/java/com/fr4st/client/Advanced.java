@@ -372,6 +372,13 @@ final class Advanced {
         mc.options.keyUp.setDown(forward);
     }
 
+    private static boolean carries(LocalPlayer player, Item item) {
+        for (int slot = 0; slot < 9; slot++) {
+            if (player.getInventory().getItem(slot).is(item)) return true;
+        }
+        return false;
+    }
+
     private boolean select(LocalPlayer player, Item item) {
         for (int slot = 0; slot < 9; slot++) {
             if (player.getInventory().getItem(slot).is(item)) {
