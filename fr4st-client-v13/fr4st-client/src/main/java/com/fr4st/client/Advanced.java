@@ -21,6 +21,7 @@ final class Advanced {
     private final Config config;
     private int cooldown;
     private int hitDelay;
+    private boolean anchorTurn; // alternate crystal pressure with anchor practice
     private boolean fast;
     private int dropTicks, skidTicks;
     private boolean wasGliding;
@@ -59,16 +60,19 @@ final class Advanced {
         approach(mc, player.distanceTo(target) > 3.5);
         if (cooldown > 0) return "crystal";
         for (EndCrystal c : mc.level.getEntitiesOfClass(EndCrystal.class, target.getBoundingBox().inflate(4))) {
-            if (player.distanceTo(c) > 3 || (player.distanceTo(c) < 2 && player.getHealth() < 14)) continue;
+            if (c.getBoundingBox().distanceToSqr(player.getEyePosition()) > 9
+                    || (player.distanceTo(c) < 2 && player.getHealth() < 14)) continue;
+            if (player.getHealth() < 14 && player.distanceToSqr(c) < target.distanceToSqr(c)) continue;
             if (look(player, c.getBoundingBox().getCenter())) {
                 mc.gameMode.attack(player, c);
                 player.swing(InteractionHand.MAIN_HAND);
-                cooldown = config.reactionTicks + 2;
+                cooldown = 2; // permit the next crystal action on the next opening
+                anchorTurn = true;
             }
             return "breaking crystal";
         }
         // Practise a charged sword hit before placing the next crystal.
-        if (hitDelay == 0 && player.distanceTo(target) <= 3) {
+        if (hitDelay == 0 && target.getHealth() > 8 && player.distanceTo(target) <= 3) {
             for (int slot = 0; slot < 9; slot++) {
                 if (!player.getInventory().getItem(slot).is(net.minecraft.tags.ItemTags.SWORDS)) continue;
                 player.getInventory().setSelectedSlot(slot);
@@ -85,11 +89,24 @@ final class Advanced {
                 return "hit crystal";
             }
         }
+        boolean anchorsAllowed = mc.level.dimension() != net.minecraft.world.level.Level.NETHER;
+        if (anchorsAllowed && carries(player, Items.GLOWSTONE)
+                && find(mc, player, target, p -> mc.level.getBlockState(p).is(Blocks.RESPAWN_ANCHOR)) != null) {
+            return anchor(mc, player, target);
+        }
+        if (anchorsAllowed && anchorTurn && carries(player, Items.RESPAWN_ANCHOR)
+                && carries(player, Items.GLOWSTONE)) {
+            return anchor(mc, player, target);
+        }
         BlockPos base = find(mc, player, target, p ->
                 (mc.level.getBlockState(p).is(Blocks.OBSIDIAN) || mc.level.getBlockState(p).is(Blocks.BEDROCK))
                         && mc.level.getBlockState(p.above()).isAir()
                         && mc.level.getEntities(null, new net.minecraft.world.phys.AABB(p.above())).isEmpty());
-        if (base != null) {
+        if (anchorsAllowed && (base == null || !carries(player, Items.END_CRYSTAL))
+                && carries(player, Items.RESPAWN_ANCHOR) && carries(player, Items.GLOWSTONE)) {
+            return anchor(mc, player, target);
+        }
+        if (base != null && player.getEyePosition().distanceTo(Vec3.atCenterOf(base.above())) <= 3.5) {
             if (!select(player, Items.END_CRYSTAL)) return "no end crystals in hotbar";
             use(mc, player, base);
             cooldown = Math.min(cooldown, 1); // break it on the next opening
@@ -116,6 +133,7 @@ final class Advanced {
                     if (!player.getInventory().getItem(slot).is(Items.GLOWSTONE)) {
                         player.getInventory().setSelectedSlot(slot);
                         use(mc, player, placed);
+                        if (cooldown > 0) anchorTurn = false;
                         break;
                     }
                 }
@@ -126,6 +144,7 @@ final class Advanced {
         BlockPos floor = find(mc, player, target, p -> open(mc, p));
         if (!select(player, Items.RESPAWN_ANCHOR)) return "no respawn anchor in hotbar";
         if (floor != null) use(mc, player, floor);
+        else anchorTurn = false;
         return "placing anchor";
     }
 
@@ -231,9 +250,21 @@ final class Advanced {
             boost(mc, player);
             return "rocket climbing";
         }
-        if (distance < 18 && (height >= 8 || height > 2 && player.getDeltaMovement().y < 0)) {
-            // Equipment transition only: confirm the chestplate is actually worn before
-            // reporting the transition as complete. Combat actions are left untouched.
+        if (distance < 18 && (height >= 8 || height > 0.5 && player.getDeltaMovement().y < 0)) {
+            fast = true;
+            boolean facing = look(player, aimPoint(player, target));
+            if (height > 0.5 && player.getDeltaMovement().y < 0) {
+                boolean inReach = facing && player.hasLineOfSight(target)
+                        && target.getBoundingBox().distanceToSqr(player.getEyePosition()) <= 9;
+                if (!inReach && selectSword(player)) return "rocket mace dive";
+                boolean charged = player.getAttackStrengthScale(0) >= 0.5f;
+                if (!select(player, Items.MACE)) return "no mace in hotbar";
+                if (inReach && charged && mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit
+                        && hit.getEntity() == target) {
+                    mc.gameMode.attack(player, target);
+                    player.swing(InteractionHand.MAIN_HAND);
+                }
+            }
             if (!ensureChestItem(mc, player, false)) return "swapping to chestplate";
             return "chestplate equipped";
         }
@@ -251,7 +282,7 @@ final class Advanced {
         if (!player.getItemBySlot(EquipmentSlot.CHEST).is(Items.ELYTRA)) {
             if (dropTicks > 0 && !player.onGround()) {
                 dropTicks--;
-                look(player, target.getBoundingBox().getCenter());
+                look(player, aimPoint(player, target));
                 if (!select(player, Items.MACE)) return "no mace in hotbar";
                 if (mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit && hit.getEntity() == target) {
                     mc.gameMode.attack(player, target);
@@ -356,6 +387,15 @@ final class Advanced {
             mc.gameMode.useItem(player, InteractionHand.MAIN_HAND);
             cooldown = fast ? 10 : 25;
         }
+    }
+
+    private static boolean selectSword(LocalPlayer player) {
+        for (int slot = 0; slot < 9; slot++) {
+            if (!player.getInventory().getItem(slot).is(net.minecraft.tags.ItemTags.SWORDS)) continue;
+            player.getInventory().setSelectedSlot(slot);
+            return true;
+        }
+        return false;
     }
 
     private boolean hold(LocalPlayer player, java.util.function.Predicate<ItemStack> wanted) {
