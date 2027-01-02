@@ -193,6 +193,7 @@ public final class SwordAutopilot extends Module {
         double distance = player.distanceTo(target);
         if (windCooldown > 0) windCooldown--;
         Weapon mode = weapon == Weapon.MIXED ? choose(player, distance) : weapon;
+        if (restockTotem(mc, player, mode)) return;
         if (mode.ordinal() >= Weapon.CRYSTAL.ordinal()) {
             // Release movement only, so bows stay drawn between ticks.
             boolean using = mc.options.keyUse.isDown();
@@ -201,7 +202,8 @@ public final class SwordAutopilot extends Module {
             status = advanced.run(mc, player, target, mode);
             return;
         }
-        if ((mode == Weapon.UHC || mode == Weapon.SWORD || mode == Weapon.AXE) && heal(mc, player)) return;
+        if ((mode == Weapon.UHC || mode == Weapon.SWORD || mode == Weapon.AXE
+                || mode == Weapon.MACE || mode == Weapon.SPEAR) && heal(mc, player)) return;
         if (mode == Weapon.SWORD && target.isBlocking() && has(player, st -> st.is(ItemTags.AXES))) mode = Weapon.AXE;
         if (mode == Weapon.MACE) { mace(mc, player, distance); return; }
         if (mode == Weapon.SPEAR) { spear(mc, player, distance); return; }
@@ -600,7 +602,21 @@ public final class SwordAutopilot extends Module {
         return !mc.level.getBlockState(next.below()).isAir() || !mc.level.getBlockState(next.below(2)).isAir();
     }
 
-    /** UHC: back away and eat a golden apple when low. */
+    /**
+     * Keeps a totem in the offhand when available. Crystal and anchor practice may
+     * replace an existing offhand item; other profiles only fill an empty offhand.
+     */
+    private boolean restockTotem(Minecraft mc, LocalPlayer player, Weapon mode) {
+        ItemStack offhand = player.getOffhandItem();
+        boolean mayReplace = mode == Weapon.CRYSTAL || mode == Weapon.ANCHOR;
+        if (offhand.is(Items.TOTEM_OF_UNDYING) || !offhand.isEmpty() && !mayReplace
+                || player.isUsingItem() || !select(player, st -> st.is(Items.TOTEM_OF_UNDYING))) return false;
+        KeyMapping.click(KeyBindingHelper.getBoundKeyOf(mc.options.keySwapOffhand));
+        status = "restocking totem";
+        return true;
+    }
+
+    /** UHC and melee profiles back away and eat a golden apple when low. */
     private boolean heal(Minecraft mc, LocalPlayer player) {
         boolean eating = player.isUsingItem() && player.getUseItem().is(Items.GOLDEN_APPLE);
         if (player.getHealth() >= 12 && !eating) return false;
