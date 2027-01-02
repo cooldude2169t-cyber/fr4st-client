@@ -20,6 +20,7 @@ import net.minecraft.world.phys.Vec3;
 final class Advanced {
     private final Config config;
     private int cooldown;
+    private int hitDelay;
     private boolean fast;
     private int dropTicks, skidTicks;
     private boolean wasGliding;
@@ -32,6 +33,7 @@ final class Advanced {
     String run(Minecraft mc, LocalPlayer player, LivingEntity target, SwordAutopilot.Weapon mode) {
         if (!SwordAutopilot.authorised(mc) || player == null || target == null) return "singleplayer only";
         if (cooldown > 0) cooldown--;
+        if (hitDelay > 0) hitDelay--;
         fast = mode == SwordAutopilot.Weapon.SPEED_MACE;
         return switch (mode) {
             case CRYSTAL -> crystal(mc, player, target);
@@ -45,6 +47,15 @@ final class Advanced {
     }
 
     private String crystal(Minecraft mc, LocalPlayer player, LivingEntity target) {
+        // Use a bow while closing a long gap, then resume close-range crystal practice.
+        if (player.distanceTo(target) > 8 && carries(player, Items.BOW) && player.hasLineOfSight(target)) {
+            if (!player.getMainHandItem().is(Items.BOW)) select(player, Items.BOW);
+            ranged(mc, player, target);
+            mc.options.keyDown.setDown(false);
+            approach(mc, true);
+            return "bowing in";
+        }
+        mc.options.keyUse.setDown(false);
         approach(mc, player.distanceTo(target) > 3.5);
         if (cooldown > 0) return "crystal";
         for (EndCrystal c : mc.level.getEntitiesOfClass(EndCrystal.class, target.getBoundingBox().inflate(4))) {
@@ -55,6 +66,24 @@ final class Advanced {
                 cooldown = config.reactionTicks + 2;
             }
             return "breaking crystal";
+        }
+        // Practise a charged sword hit before placing the next crystal.
+        if (hitDelay == 0 && player.distanceTo(target) <= 3) {
+            for (int slot = 0; slot < 9; slot++) {
+                if (!player.getInventory().getItem(slot).is(net.minecraft.tags.ItemTags.SWORDS)) continue;
+                player.getInventory().setSelectedSlot(slot);
+                look(player, target.getBoundingBox().getCenter());
+                if (player.getAttackStrengthScale(0) >= 0.95f
+                        && mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit
+                        && hit.getEntity() == target) {
+                    mc.gameMode.attack(player, target);
+                    player.swing(InteractionHand.MAIN_HAND);
+                    hitDelay = 40;
+                } else if (player.getAttackStrengthScale(0) >= 0.95f) {
+                    hitDelay = 10;
+                }
+                return "hit crystal";
+            }
         }
         BlockPos base = find(mc, player, target, p ->
                 (mc.level.getBlockState(p).is(Blocks.OBSIDIAN) || mc.level.getBlockState(p).is(Blocks.BEDROCK))
@@ -80,6 +109,9 @@ final class Advanced {
             boolean charged = mc.level.getBlockState(placed).getValue(RespawnAnchorBlock.CHARGE) > 0;
             if (!charged && select(player, Items.GLOWSTONE)) use(mc, player, placed);
             else if (charged && player.getHealth() >= 10) {
+                if (player.distanceToSqr(Vec3.atCenterOf(placed)) < 4 && player.getHealth() < 14) {
+                    return "anchor too close";
+                }
                 for (int slot = 0; slot < 9; slot++) {
                     if (!player.getInventory().getItem(slot).is(Items.GLOWSTONE)) {
                         player.getInventory().setSelectedSlot(slot);
@@ -109,6 +141,9 @@ final class Advanced {
         // Rough drop compensation; needs tuning in game.
         boolean onTarget = look(player, target.getEyePosition().add(0, distance * distance * 0.004, 0));
         mc.options.keyDown.setDown(distance < 8);
+        boolean sidestepLeft = player.tickCount / 20 % 2 == 0;
+        mc.options.keyLeft.setDown(sidestepLeft);
+        mc.options.keyRight.setDown(!sidestepLeft);
         if (held.getItem() instanceof CrossbowItem) {
             if (CrossbowItem.isCharged(held)) {
                 if (onTarget && cooldown == 0) {
