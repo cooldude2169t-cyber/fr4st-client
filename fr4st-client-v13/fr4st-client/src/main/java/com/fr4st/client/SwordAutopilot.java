@@ -198,7 +198,8 @@ public final class SwordAutopilot extends Module {
             // Release movement only, so bows stay drawn between ticks.
             boolean using = mc.options.keyUse.isDown();
             release(mc);
-            mc.options.keyUse.setDown(using && (mode == Weapon.RANGED || mode == Weapon.SPEAR_ELYTRA));
+            mc.options.keyUse.setDown(using && (mode == Weapon.RANGED || mode == Weapon.SPEAR_ELYTRA
+                    || mode == Weapon.CRYSTAL));
             status = advanced.run(mc, player, target, mode);
             return;
         }
