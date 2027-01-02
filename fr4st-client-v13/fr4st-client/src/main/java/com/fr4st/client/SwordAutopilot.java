@@ -411,6 +411,8 @@ public final class SwordAutopilot extends Module {
         target = null;
         lockedTarget = null;
         lockedName = "none";
+        if (aiSettings.targetMode == AiSettings.TargetMode.LOCKED)
+            aiSettings.targetMode = AiSettings.TargetMode.ANY;
         reaction = 0;
         strafeTicks = 0;
         strafeDir = 1;
