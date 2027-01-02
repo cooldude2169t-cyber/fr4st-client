@@ -12,6 +12,7 @@ public final class AiSettings {
     public enum Personality { AGGRESSIVE, DEFENSIVE, TACTICAL, ADAPTIVE, MECHANICAL, MIXED_SPECIALIST, HT1_COMPETITIVE }
     public enum MaceTechnique { WIND_CHARGE, SMASH_CHAIN, HEIGHT_CONTROL, COUNTER, HT1 }
     public enum SpearTechnique { AIR_DRAIN, CHARGE_PRESSURE, REACH_CONTROL, DISENGAGE, HT1 }
+    public enum TargetMode { ANY, PLAYERS, HOSTILE_MOBS, OTHER_MOBS, LOCKED }
     private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("fr4st-ai.json");
 
     public AiProfile profile = AiProfile.SWORD_PVP;
@@ -22,6 +23,7 @@ public final class AiSettings {
     public boolean adaptiveLearning = true;
     public boolean edgeSafety = true;
     public boolean neuralSword = false;
+    public TargetMode targetMode = TargetMode.ANY;
     public double reactionScale = 1.0;
     public double aimLeadTicks = 3.0;
     public double learningRate = 0.15;
@@ -49,6 +51,7 @@ public final class AiSettings {
                 AiSettings value = new GsonBuilder().create().fromJson(json, AiSettings.class);
                 if (value != null) {
                     if (value.profile == null) value.profile = AiProfile.SWORD_PVP;
+                    if (value.targetMode == null) value.targetMode = TargetMode.ANY;
                     if (value.personality == null) value.personality = Personality.HT1_COMPETITIVE;
                     if (value.maceTechnique == null) value.maceTechnique = MaceTechnique.HT1;
                     if (value.spearTechnique == null) value.spearTechnique = SpearTechnique.HT1;
