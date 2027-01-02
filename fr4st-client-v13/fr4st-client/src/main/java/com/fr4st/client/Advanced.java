@@ -168,7 +168,7 @@ final class Advanced {
             look(player, player.position().add(player.getLookAngle().scale(10)).add(0, 12, 0));
             return "pulling out";
         }
-        look(player, target.getBoundingBox().getCenter());
+        look(player, aimPoint(player, target));
         if (cooldown == 0 && player.getDeltaMovement().length() < 0.9 && distance > 12) {
             mc.options.keyUse.setDown(false);
             boost(mc, player);
@@ -191,7 +191,7 @@ final class Advanced {
         if (!player.isFallFlying()) return takeOff(mc, player, target);
         double distance = player.distanceTo(target);
         double height = player.getY() - target.getY();
-        look(player, target.getBoundingBox().getCenter().add(0, Math.max(5, distance * 0.35), 0));
+        look(player, aimPoint(player, target).add(0, Math.max(5, distance * 0.35), 0));
         if (height < 12 && distance > 5 && cooldown == 0 && player.getDeltaMovement().length() < 1.8) {
             boost(mc, player);
             return "rocket climbing";
@@ -248,14 +248,14 @@ final class Advanced {
         double distance = player.distanceTo(target);
         double height = player.getY() - target.getY();
         if (distance < 6 && height > 2 && player.getDeltaMovement().y < 0) {
-            look(player, target.getBoundingBox().getCenter());
+            look(player, aimPoint(player, target));
             if (!ensureChestItem(mc, player, false)) return "waiting for chestplate swap";
             dropTicks = 10;
             return "chestplate equipped";
         }
         // Far out and already low: aim near the ground to set up a skid.
         double lift = distance > 14 && height < 6 ? -0.5 : distance > 8 ? 5 : 1;
-        look(player, target.getBoundingBox().getCenter().add(0, lift, 0));
+        look(player, aimPoint(player, target).add(0, lift, 0));
         if (cooldown == 0 && distance > 7 && player.getDeltaMovement().length() < 1.25) {
             boost(mc, player);
             return "speed re-boost";
@@ -347,6 +347,16 @@ final class Advanced {
         return false;
     }
 
+    /** Leads moving targets with a bounded constant-velocity estimate. */
+    private static Vec3 aimPoint(LocalPlayer player, LivingEntity target) {
+        Vec3 center = target.getBoundingBox().getCenter();
+        if (player.distanceTo(target) < 6) return center;
+        Vec3 velocity = target.position().subtract(target.xo, target.yo, target.zo);
+        double eta = RelativeMotionPredictor.predict(player.position(), player.getDeltaMovement(),
+                target.position(), velocity, 4).etaTicks();
+        return center.add(velocity.scale(eta));
+    }
+
     /** Turns toward a point at the configured speed; true once facing it. */
     private boolean look(LocalPlayer player, Vec3 point) {
         Vec3 d = point.subtract(player.getEyePosition());
@@ -374,13 +384,14 @@ final class Advanced {
                 && mc.level.getEntities(null, new net.minecraft.world.phys.AABB(p.above())).isEmpty();
     }
 
-    /** Nearest match to the target that the player can reach. */
+    /** Searches near a short predicted target position while measuring distance to its current position. */
     private static BlockPos find(Minecraft mc, LocalPlayer player, LivingEntity target,
                                  java.util.function.Predicate<BlockPos> test) {
+        Vec3 lead = target.position().add(target.getDeltaMovement().scale(3));
+        BlockPos center = BlockPos.containing(lead);
         BlockPos best = null;
         double bestDistance = 12;
-        for (BlockPos p : BlockPos.betweenClosed(target.blockPosition().offset(-3, -2, -3),
-                target.blockPosition().offset(3, 0, 3))) {
+        for (BlockPos p : BlockPos.betweenClosed(center.offset(-3, -2, -3), center.offset(3, 0, 3))) {
             double d = p.distToCenterSqr(target.position());
             if (d >= bestDistance || player.getEyePosition().distanceTo(Vec3.atCenterOf(p)) > 4.5
                     || !test.test(p)) continue;
