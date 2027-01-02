@@ -109,8 +109,10 @@ public final class ClickGui extends Screen {
                         () -> auto.selectPersonality(next(settings.personality)));
                 item(items, () -> "Targets: " + pretty(settings.targetMode), () -> false,
                         () -> {
-                            settings.targetMode = next(settings.targetMode);
-                            if (settings.targetMode != AiSettings.TargetMode.LOCKED) auto.clearLockedTarget();
+                            AiSettings.TargetMode nextMode = next(settings.targetMode);
+                            if (nextMode == AiSettings.TargetMode.LOCKED) nextMode = AiSettings.TargetMode.ANY;
+                            settings.targetMode = nextMode;
+                            auto.clearLockedTarget();
                         });
                 item(items, () -> "Lock looked-at: " + auto.lockedName,
                         () -> settings.targetMode == AiSettings.TargetMode.LOCKED, auto::lockLookedAt);
