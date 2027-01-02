@@ -30,6 +30,8 @@ public final class SwordAutopilot extends Module {
 
     private final Random random = new Random();
     private LivingEntity target;
+    private java.util.UUID lockedTarget;
+    public String lockedName = "none";
     private int reaction, strafeTicks, strafeDir = 1;
     private double errorYaw, errorPitch;
     public String status = "idle";
@@ -407,6 +409,8 @@ public final class SwordAutopilot extends Module {
 
     private void resetSessionState() {
         target = null;
+        lockedTarget = null;
+        lockedName = "none";
         reaction = 0;
         strafeTicks = 0;
         strafeDir = 1;
@@ -426,6 +430,48 @@ public final class SwordAutopilot extends Module {
         aiSettings.save();
     }
 
+    private boolean selected(LivingEntity living) {
+        boolean isPlayer = living instanceof Player;
+        boolean hostile = living instanceof net.minecraft.world.entity.monster.Enemy;
+        return switch (aiSettings.targetMode) {
+            case ANY -> true;
+            case PLAYERS -> isPlayer;
+            case HOSTILE_MOBS -> hostile;
+            case OTHER_MOBS -> !isPlayer && !hostile;
+            case LOCKED -> lockedTarget != null && living.getUUID().equals(lockedTarget);
+        };
+    }
+
+    /** Locks the visible living entity nearest the crosshair in a private practice world. */
+    public void lockLookedAt() {
+        Minecraft mc = Minecraft.getInstance();
+        if (!authorised(mc)) return;
+        LocalPlayer player = mc.player;
+        LivingEntity best = null;
+        double bestDot = 0.95;
+        for (var entity : mc.level.entitiesForRendering()) {
+            if (!(entity instanceof LivingEntity living) || living == player || !living.isAlive()
+                    || living.isSpectator() || living.isInvisible() || !player.hasLineOfSight(living)
+                    || player.distanceTo(living) > 64) continue;
+            double dot = player.getLookAngle().dot(
+                    living.getBoundingBox().getCenter().subtract(player.getEyePosition()).normalize());
+            if (dot > bestDot) { best = living; bestDot = dot; }
+        }
+        if (best == null) return;
+        lockedTarget = best.getUUID();
+        lockedName = best.getName().getString();
+        aiSettings.targetMode = AiSettings.TargetMode.LOCKED;
+        target = null;
+    }
+
+    public void clearLockedTarget() {
+        lockedTarget = null;
+        lockedName = "none";
+        if (aiSettings.targetMode == AiSettings.TargetMode.LOCKED)
+            aiSettings.targetMode = AiSettings.TargetMode.ANY;
+        target = null;
+    }
+
     private LivingEntity findTarget(Minecraft mc, LocalPlayer player) {
         LivingEntity best = null;
         double bestScore = Double.POSITIVE_INFINITY;
@@ -438,7 +484,7 @@ public final class SwordAutopilot extends Module {
             // Non-living display/physics entities are intentionally not combat targets.
             if (!living.isAlive() || living.isSpectator() || living.isInvisible()) continue;
             if (living instanceof Player other && other.isCreative()) continue;
-            if (!player.hasLineOfSight(living)) continue;
+            if (!player.hasLineOfSight(living) || !selected(living)) continue;
             double distance = player.distanceTo(living);
             if (distance > range) continue;
             Vec3 direction = living.getBoundingBox().getCenter().subtract(player.getEyePosition()).normalize();
